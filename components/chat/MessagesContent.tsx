@@ -13,7 +13,7 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { useCallManager } from "@/lib/CallManagerContext";
 import { avatarSrc } from "@/lib/avatar";
 import { officialAvatarUrl } from "@/lib/brand";
-import { UserType, MessageType, foldVi, shortChatTime, PresenceAvatar, TypingDots, describeCall, ROLE_VI, ConversationType, ActiveChatType, MessagesContentProps, ChatBucket, chatKeyFor, mergeSorted, mapServerMessage } from "./chatShared";
+import { UserType, MessageType, foldVi, shortChatTime, PresenceAvatar, TypingDots, describeCall, ROLE_VI, ConversationType, ActiveChatType, MessagesContentProps, ChatBucket, chatKeyFor, mergeSorted, mergeFresh, mapServerMessage } from "./chatShared";
 import { ReportUserModal, CreateGroupModal } from "./ChatModals";
 import { preloadCallSdkWhenIdle } from "@/lib/callPreload";
 import VerifiedBadge, { isVerifiedRole } from "@/components/ui/VerifiedBadge";
@@ -322,7 +322,7 @@ export default function MessagesContent({
       setChatBuckets((prev) => {
         const cur = prev[conversationId] as (ChatBucket & { fromDisk?: boolean }) | undefined;
         if (cur && !cur.fromDisk) return prev; // đã mở thật trong lúc chờ
-        return { ...prev, [conversationId]: { messages: mergeSorted(cur?.messages ?? [], msgs), nextCursor: data.nextCursor ?? null } };
+        return { ...prev, [conversationId]: { messages: mergeFresh(cur?.messages ?? [], msgs, !!data.nextCursor), nextCursor: data.nextCursor ?? null } };
       });
       if (data?.partnerLastReadAt) setSeenByConv((prev) => ({ ...prev, [conversationId]: data.partnerLastReadAt }));
     } catch {
@@ -503,16 +503,19 @@ export default function MessagesContent({
           setSeenByConv((prev) => ({ ...prev, [fetchedConvId]: data.partnerLastReadAt }));
         }
 
+        // Tin đã xoá trên máy chủ (nằm trong khoảng trang này phủ mà không còn) → bỏ khỏi bản lưu trên máy (mergeFresh).
+        // Lỗi mạng / máy chủ → chỉ ghép thêm, không xoá gì.
+        const fresh = res.ok ? mergeFresh : (cur: MessageType[], m: MessageType[]) => mergeSorted(cur, m);
         if (isFirstOpen) {
           // First time ever opening this chat — establish messages + cursor.
           patchBucket(effectiveKey, (bucket) => ({
-            messages: mergeSorted(bucket.messages, safeMsgs),
+            messages: fresh(bucket.messages, safeMsgs, !!data.nextCursor),
             nextCursor: data.nextCursor ?? null,
           }));
         } else {
-          // Background refresh of an already-cached chat — merge only, never
-          // touch the pagination cursor (that's owned by loadMoreChatMessages).
-          mergeIntoBucket(effectiveKey, safeMsgs);
+          // Background refresh of an already-cached chat — never touch the
+          // pagination cursor (that's owned by loadMoreChatMessages).
+          patchBucket(effectiveKey, (bucket) => ({ ...bucket, messages: fresh(bucket.messages, safeMsgs, !!data.nextCursor) }));
         }
 
         if (!chat.conversationId && fetchedConvId) {

@@ -180,6 +180,24 @@ export function mergeSorted(a: MessageType[], b: MessageType[]): MessageType[] {
   );
 }
 
+/** Ghép 1 trang tin MỚI từ máy chủ vào bản đang có (bản lưu trên máy / bản cũ): tin đã gửi xong nằm trong khoảng thời gian
+ *  trang này phủ mà máy chủ không trả về = đã bị xoá → bỏ (trước đây tin đã xoá trên máy chủ cứ hiện mãi từ bản lưu trên
+ *  máy). `hasOlder` false = trang này là toàn bộ lịch sử → bỏ mọi tin cũ không còn trên máy chủ. Tin đang gửi / gửi lỗi
+ *  (chưa có trên máy chủ) và tin MỚI hơn trang này (vừa tới qua realtime) luôn giữ. */
+export function mergeFresh(current: MessageType[], fresh: MessageType[], hasOlder: boolean): MessageType[] {
+  const keep = (m: MessageType) => m.isOptimistic || m.sendError || String(m.id).startsWith("temp");
+  const ids = new Set(fresh.map((m) => m.id));
+  const times = fresh.map((m) => new Date(m.createdAt).getTime()).filter((t) => Number.isFinite(t));
+  const newest = times.length ? Math.max(...times) : -Infinity;
+  const oldest = hasOlder ? (times.length ? Math.min(...times) : Infinity) : -Infinity;
+  const kept = current.filter((m) => {
+    if (keep(m) || ids.has(m.id)) return true;
+    const t = new Date(m.createdAt).getTime();
+    return !(t >= oldest && t <= newest) && !(!hasOlder && !times.length);
+  });
+  return mergeSorted(kept, fresh);
+}
+
 export function mapServerMessage(m: any): MessageType {
   return {
     id: m.id,

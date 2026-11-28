@@ -192,7 +192,8 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
               <button type="button" onClick={onGroupInfo} data-group-faces aria-label={tr("Xem thành viên", "View members")} className="m-head-faces mr-1 hidden items-center rounded-full px-1.5 transition-colors hover:bg-white/[0.06] lg:flex">
                 {groupPeople.slice(0, 5).map((p, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={p.id} src={avatarSrc(p.avatarUrl, p.name || "", p.id)} alt="" title={p.name || ""} className={`h-7 w-7 rounded-full object-cover ring-2 ring-[#241b29] ${i ? "-ml-2" : ""}`} />
+                  // Tài khoản nội bộ dùng logo B làm ảnh đại diện → hàng mặt 5 logo giống hệt nhau; dùng chữ cái tên cho phân biệt
+                  <img key={p.id} src={avatarSrc(p.avatarUrl === "/logo_b.jpg" ? null : p.avatarUrl, p.name || "", p.id)} alt="" title={p.name || ""} className={`h-7 w-7 rounded-full object-cover ring-2 ring-[#241b29] ${i ? "-ml-2" : ""}`} />
                 ))}
                 {groupPeople.length > 5 && (
                   <span className="-ml-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-700 px-1.5 text-[11px] font-bold text-slate-100 ring-2 ring-[#241b29]">+{groupPeople.length - 5}</span>

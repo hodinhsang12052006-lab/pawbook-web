@@ -91,8 +91,10 @@ try {
   await p.goto(`${BASE_URL}/vi/messages?c=${g.id}`);
   await p.locator("[data-group-avatar]").first().waitFor({ timeout: 20000 });
   const src = await p.locator("[data-group-avatar]").first().getAttribute("src");
+  await p.waitForTimeout(800);
+  const wpId = await p.evaluate(() => document.querySelector("[data-wallpaper]")?.getAttribute("data-wallpaper"));
   await p.screenshot({ path: path.join(os.tmpdir(), "staff_group.png") });
-  R.check("T7", "Mở nhóm trên điện thoại: đầu khung chat hiện logo B làm ảnh nhóm", src === "/logo_b.jpg", src);
+  R.check("T7", "Mở nhóm trên điện thoại: logo B làm ảnh nhóm VÀ nền khung chat là logo B (nền 'bitpaw')", src === "/logo_b.jpg" && wpId === "bitpaw", JSON.stringify({ src, wpId }));
 } catch (e) {
   R.check("FATAL", String(e?.message || e).slice(0, 300), false);
 } finally {

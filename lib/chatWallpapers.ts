@@ -77,7 +77,7 @@ const bar = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},.96)`;
 };
-type Def = Omit<ChatWallpaper, "style" | "swatch" | "pattern" | "swatchSize"> & { bg: string; image: string; size: string; swatch?: string; pattern?: boolean; swatchSize?: string };
+type Def = Omit<ChatWallpaper, "style" | "swatch" | "pattern" | "swatchSize"> & { bg: string; image: string; size: string; swatch?: string; pattern?: boolean; swatchSize?: string; position?: string; repeat?: string };
 /** Thanh trên + khung soạn tin lấy màu nền (96%) CHỈ với nền tối; nền sáng / ảnh giữ thanh tối mặc định. */
 const wp = (d: Def): ChatWallpaper => ({
   id: d.id,
@@ -89,6 +89,8 @@ const wp = (d: Def): ChatWallpaper => ({
     backgroundColor: d.bg,
     backgroundImage: d.image,
     backgroundSize: d.size,
+    ...(d.position ? { backgroundPosition: d.position } : {}),
+    ...(d.repeat ? { backgroundRepeat: d.repeat } : {}),
     ...(d.tone === "dark" ? { ["--chat-bar-bg" as string]: bar(d.bg) } : {}),
   } as CSSProperties,
   swatch: d.swatch ?? (d.image === "none" ? d.bg : `${d.image}, ${d.bg}`),
@@ -97,12 +99,16 @@ const wp = (d: Def): ChatWallpaper => ({
 });
 
 // 16 nền: 8 id cũ GIỮ tên + giá trị V2.1 (đã lưu trong máy người dùng); 8 nền mới.
+/** Nền thương hiệu BitPaw: logo B (ảnh gốc của chủ, KHÔNG vẽ lại) ở giữa, phủ tối để chữ tin nhắn vẫn dễ đọc. */
+const BITPAW_LOGO = "/logo_b.jpg";
+export const BITPAW_WALLPAPER_ID = "bitpaw";
 export const CHAT_WALLPAPERS: ChatWallpaper[] = [
   // ---- Dịu ----
   wp({ id: "default", vi: "Lụa mận", en: "Plum silk", tone: "dark", group: "calm", bg: "#1c1521", image: `${AMBIENT}, ${MOTIF_ROSE}`, size: "auto, auto, 160px 160px", swatch: `radial-gradient(120% 60% at 50% -10%, rgba(236,140,176,.30), transparent 65%), ${MOTIF_SWATCH}, #1c1521`, pattern: true, swatchSize: "auto, 60px 60px, auto" }),
   wp({ id: "ink", vi: "Mực đêm", en: "Midnight", tone: "dark", group: "calm", bg: "#15121a", image: "none", size: "auto", swatch: "#15121a" }),
   wp({ id: "mocha", vi: "Mocha", en: "Mocha", tone: "dark", group: "calm", bg: "#221a17", image: "radial-gradient(90% 50% at 50% -10%, rgba(255,214,170,.07), transparent 70%)", size: "auto", swatch: "radial-gradient(110% 80% at 50% -10%, rgba(255,214,170,.35), transparent 70%), #221a17" }),
   wp({ id: "sage", vi: "Xanh xô thơm", en: "Sage", tone: "dark", group: "calm", bg: "#161c19", image: "radial-gradient(80% 50% at 0 0, rgba(140,190,160,.12), transparent 70%)", size: "auto", swatch: "radial-gradient(110% 80% at 0 0, rgba(140,190,160,.5), transparent 70%), #161c19" }),
+  wp({ id: BITPAW_WALLPAPER_ID, vi: "BitPaw", en: "BitPaw", tone: "dark", group: "calm", bg: "#0d0910", image: `linear-gradient(rgba(13,9,16,.80), rgba(13,9,16,.80)), url(${BITPAW_LOGO}), radial-gradient(60% 40% at 50% 45%, rgba(236,72,153,.16), transparent 70%)`, size: "auto, min(62%, 340px) auto, auto", position: "center, center, center", repeat: "no-repeat", swatch: `linear-gradient(rgba(13,9,16,.55), rgba(13,9,16,.55)), url(${BITPAW_LOGO}) center / 70% no-repeat, #0d0910` }),
   // ---- Họa tiết ----
   wp({ id: "nails", vi: "Hoa móng", en: "Nail art", tone: "dark", group: "pattern", bg: "#1d1722", image: MOTIF_GOLD, size: "140px 140px", swatch: `${MOTIF_GOLD_SWATCH}, #1d1722`, pattern: true, swatchSize: "56px 56px, auto" }),
   wp({ id: "glitter", vi: "Lấp lánh", en: "Glitter", tone: "dark", group: "pattern", bg: "#1d1720", image: `${GLITTER_DOTS}, radial-gradient(80% 45% at 100% 0, rgba(227,196,138,.08), transparent 70%)`, size: "140px 140px, auto", swatch: `${SWATCH_GLITTER}, radial-gradient(90% 60% at 100% 0, rgba(227,196,138,.35), transparent 70%), #1d1720`, pattern: true, swatchSize: "30px 30px, auto, auto" }),
@@ -236,9 +242,11 @@ export function validChoice(s: WpState, c: WpChoice | undefined | null): c is Wp
 }
 
 /** Nền của 1 cuộc trò chuyện: riêng (theo ChatKey, hoặc conversationId cũ chưa đổi được) → chung → mặc định. */
-export function resolveChoice(s: WpState, chatKey: string | null, conversationId?: string | null): WpChoice {
+export function resolveChoice(s: WpState, chatKey: string | null, conversationId?: string | null, groupDefault?: string | null): WpChoice {
   const own = (chatKey && s.byChat?.[chatKey]) || (conversationId && s.byChat?.[conversationId]) || null;
   if (validChoice(s, own)) return own;
+  // Nền mặc định của NHÓM (VD nhóm nội bộ BitPaw → logo B) thắng nền chung của người xem; nền riêng họ chọn vẫn thắng.
+  if (groupDefault && isPresetId(groupDefault)) return groupDefault;
   if (validChoice(s, s.all)) return s.all!;
   return "default";
 }

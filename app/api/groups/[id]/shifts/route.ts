@@ -4,6 +4,17 @@ import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
 import { groupForMember, isMissingTable } from "@/lib/groupAccess";
 import { sendPush } from "@/lib/push";
+import { getSetting } from "@/lib/settings";
+
+/** Thành viên nhóm thuộc danh sách NHÂN VIÊN BitPaw (scripts/staff/create-staff-group.mts — AppSetting staff_user_ids). */
+async function staffIn(ids: string[]): Promise<string[]> {
+  try {
+    const staff = new Set<string>(JSON.parse((await getSetting("staff_user_ids")) || "[]"));
+    return ids.filter((id) => staff.has(id));
+  } catch {
+    return [];
+  }
+}
 
 // LỊCH LÀM VIỆC của 1 nhóm chat (chỉ thành viên nhóm):
 //   GET    /api/groups/:id/shifts?from=YYYY-MM-DD&days=7   → ca làm trong khoảng ngày
@@ -36,11 +47,12 @@ export async function GET(req: Request, { params }: Ctx) {
   const from = DATE_RE.test(sp.get("from") || "") ? sp.get("from")! : new Date().toISOString().slice(0, 10);
   const days = Math.min(MAX_DAYS, Math.max(1, Number(sp.get("days")) || 7));
   const to = addDays(from, days - 1);
+  const staff = await staffIn(g.members.map((m) => m.id));
   try {
     const shifts = await prisma.groupShift.findMany({ where: { conversationId: id, date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { start: "asc" }], take: 500 });
-    return NextResponse.json({ from, to, members: g.members, shifts: shifts.map((s) => ({ ...s, createdAt: s.createdAt.toISOString(), canDelete: s.createdById === u.id || s.userId === u.id || u.role === "ADMIN" })) });
+    return NextResponse.json({ from, to, members: g.members, staff, shifts: shifts.map((s) => ({ ...s, createdAt: s.createdAt.toISOString(), canDelete: s.createdById === u.id || s.userId === u.id || u.role === "ADMIN" })) });
   } catch (e) {
-    if (isMissingTable(e)) return NextResponse.json({ from, to, members: g.members, shifts: [], pending: true });
+    if (isMissingTable(e)) return NextResponse.json({ from, to, members: g.members, staff, shifts: [], pending: true });
     console.error("GET shifts error:", e);
     return NextResponse.json({ error: "Không tải được lịch.", errorEn: "Couldn't load the schedule." }, { status: 500 });
   }

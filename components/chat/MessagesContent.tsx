@@ -36,7 +36,7 @@ const HandConsult = dynamic(() => import("@/components/consult/HandConsult"), { 
 const WallpaperSheet = dynamic(() => import("./WallpaperSheet"), { ssr: false });
 import { type Reaction, toggleReaction } from "@/lib/chatReactions";
 import { uploadMedia } from "@/lib/mediaUpload";
-import { chatKeyOf, migrateLegacyWallpaper, resolveChoice, type WpRender } from "@/lib/chatWallpapers";
+import { BITPAW_WALLPAPER_ID, chatKeyOf, migrateLegacyWallpaper, resolveChoice, type WpRender } from "@/lib/chatWallpapers";
 import { useWallpaperRender, useWpState } from "./useChatWallpaper";
 import { mediaPreview } from "@/lib/chat/preview";
 import { isGifUrl } from "@/lib/chat/gif";
@@ -166,7 +166,9 @@ export default function MessagesContent({
   // (lib/chatWallpapers.ts). Đọc ĐỒNG BỘ → mở chat là đúng nền ngay (không nháy nền mặc định). Bảng chọn xem trước trực
   // tiếp trên khung chat (wpPreview) và chỉ lưu khi bấm Áp dụng.
   const wpState = useWpState(currentUser?.id);
-  const wpChoice = activeChat ? resolveChoice(wpState, chatKeyOf(activeChat), activeChat.conversationId) : "default";
+  // Nhóm mang logo B (nhóm nội bộ BitPaw) → nền chat logo B mặc định
+  const activeGroupAvatar = activeChat?.isGroup ? conversations.find((c) => c.id === (activeChat.conversationId || activeChat.id))?.groupAvatarUrl ?? null : null;
+  const wpChoice = activeChat ? resolveChoice(wpState, chatKeyOf(activeChat), activeChat.conversationId, activeGroupAvatar === "/logo_b.jpg" ? BITPAW_WALLPAPER_ID : null) : "default";
   const wpCommitted = useWallpaperRender(currentUser?.id, wpState, wpChoice);
   const [wpPreview, setWpPreview] = useState<WpRender | null>(null);
   const wp = wpPreview ?? wpCommitted;

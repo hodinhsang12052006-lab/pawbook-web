@@ -8,7 +8,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Users, 
 import { PresenceAvatar, ROLE_VI } from "@/components/chat/chatShared";
 import { avatarSrc } from "@/lib/avatar";
 import { lastActiveLabel, useIsOnline } from "@/lib/presence";
-import { tr } from "@/lib/i18n/tr";
+import { currentLocale, tr } from "@/lib/i18n/tr";
 import { useTr } from "@/lib/i18n/useTr";
 import { apiError } from "@/lib/i18n/apiError";
 
@@ -19,7 +19,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const mondayOf = (d: Date) => { const x = new Date(d); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
-function MemberRow({ m, me }: { m: GroupMemberView; me: string }) {
+function MemberRow({ m, me, staff }: { m: GroupMemberView; me: string; staff: boolean }) {
   const online = useIsOnline(m.id === me ? null : m.id);
   const status = m.id === me ? tr("Bạn", "You") : online ? tr("Đang hoạt động", "Active now") : lastActiveLabel(m.lastActiveAt) || tr("Chưa hoạt động gần đây", "Not active recently");
   return (
@@ -27,7 +27,7 @@ function MemberRow({ m, me }: { m: GroupMemberView; me: string }) {
       <PresenceAvatar userId={m.id} src={avatarSrc(m.avatarUrl, m.name, m.id)} alt={m.name || ""} size="h-10 w-10" watch={m.id !== me} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-white">{m.name || tr("Thành viên", "Member")}</span>
-        <span className={`block truncate text-xs ${online ? "font-semibold text-emerald-300" : "text-slate-400"}`}>{status} · {ROLE_VI()[m.role] || tr("Thành viên", "Member")}</span>
+        <span className={`block truncate text-xs ${online ? "font-semibold text-emerald-300" : "text-slate-400"}`}>{status} · {m.role === "ADMIN" ? tr("Quản trị viên", "Admin") : staff ? tr("Nhân viên BitPaw", "BitPaw staff") : ROLE_VI()[m.role] || tr("Thành viên", "Member")}</span>
       </span>
     </li>
   );
@@ -55,7 +55,7 @@ function Schedule({ convId, members, me }: { convId: string; members: GroupMembe
   }, [convId, key]);
   const loading = data?.key !== key;
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name || tr("Thành viên", "Member");
-  const fmtDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "short", day: "2-digit", month: "2-digit" });
+  const fmtDay = (d: Date) => d.toLocaleDateString(currentLocale() === "vi" ? "vi-VN" : "en-US", { weekday: "short", day: "2-digit", month: "2-digit" });
   const today = iso(new Date());
 
   const add = async () => {
@@ -144,12 +144,23 @@ export default function GroupInfoSheet({ convId, name, avatarUrl, members, me, m
 }) {
   useTr();
   const [tab, setTab] = useState<"members" | "schedule">("members");
+  // Ai là nhân viên BitPaw (nhãn "Nhân viên BitPaw" thay vì vai trò tài khoản)
+  const [staff, setStaff] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/groups/${encodeURIComponent(convId)}/shifts?days=1`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && Array.isArray(d?.staff)) setStaff(new Set(d.staff)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [convId]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const sorted = useMemo(() => [...members].sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : (a.name || "").localeCompare(b.name || ""))), [members, me]);
+  // Mình đầu tiên, rồi quản trị viên, rồi theo tên (số tự nhiên: Bitpaw 2 trước Bitpaw 10)
+  const sorted = useMemo(() => [...members].sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : (a.role === "ADMIN" ? 0 : 1) - (b.role === "ADMIN" ? 0 : 1) || (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: "base" }))), [members, me]);
   return (
     <div className="fixed inset-0 z-[110] flex justify-end bg-black/60" onClick={onClose}>
       <aside role="dialog" aria-label={tr(`Thông tin nhóm ${name}`, `${name} group info`)} data-group-info onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col bg-[#15101a] shadow-2xl ring-1 ring-white/10">
@@ -175,7 +186,7 @@ export default function GroupInfoSheet({ convId, name, avatarUrl, members, me, m
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {tab === "members" ? (
-            <ul className="space-y-1">{sorted.map((m) => <MemberRow key={m.id} m={m} me={me} />)}</ul>
+            <ul className="space-y-1">{sorted.map((m) => <MemberRow key={m.id} m={m} me={me} staff={staff.has(m.id)} />)}</ul>
           ) : (
             <Schedule convId={convId} members={sorted} me={me} />
           )}

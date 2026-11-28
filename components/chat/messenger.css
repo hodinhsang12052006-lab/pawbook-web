@@ -156,6 +156,9 @@ html:not([data-ui-classic]) .pn-msgr .pn-glass-bar {
 @media (min-width: 640px) { html:not([data-ui-classic]) .pn-msgr .pn-glass-bar { padding-inline: 12px; } }
 html:not([data-ui-classic]) .pn-msgr .pn-glass-bar button,
 html:not([data-ui-classic]) .pn-msgr .pn-glass-bar .relative > button { min-width: 44px; min-height: 44px; }
+/* Ảnh nhóm / tên nhóm / dòng phụ / hàng mặt thành viên: là nút nhưng KHÔNG ép 44px (ép thì tên và dòng phụ cách nhau 44px, thanh đầu cao 100px) */
+html:not([data-ui-classic]) .pn-msgr .pn-glass-bar button.m-head-link { min-width: 0; min-height: 0; }
+html:not([data-ui-classic]) .pn-msgr .pn-glass-bar button.m-head-faces { min-width: 0; min-height: 40px; }
 html:not([data-ui-classic]) .pn-msgr .pn-glass-bar .text-pink-400 { color: var(--m-text-2); }
 html:not([data-ui-classic]) .pn-msgr .pn-glass-bar .text-pink-400:active { color: var(--m-text); }
 html:not([data-ui-classic]) .pn-msgr .pn-glass-bar h3 { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--m-text); }

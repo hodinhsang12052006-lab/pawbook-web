@@ -170,7 +170,8 @@ export default function MessagesContent({
   const wpState = useWpState(currentUser?.id);
   // Nhóm mang logo B (nhóm nội bộ BitPaw) → nền chat logo B mặc định
   const activeGroupAvatar = activeChat?.isGroup ? conversations.find((c) => c.id === (activeChat.conversationId || activeChat.id))?.groupAvatarUrl ?? null : null;
-  const wpChoice = activeChat ? resolveChoice(wpState, chatKeyOf(activeChat), activeChat.conversationId, activeGroupAvatar === "/logo_b.jpg" ? BITPAW_WALLPAPER_ID : null) : "default";
+  const groupWpDefault = activeGroupAvatar === "/logo_b.jpg" ? BITPAW_WALLPAPER_ID : null;
+  const wpChoice = activeChat ? resolveChoice(wpState, chatKeyOf(activeChat), activeChat.conversationId, groupWpDefault) : "default";
   const wpCommitted = useWallpaperRender(currentUser?.id, wpState, wpChoice);
   const [wpPreview, setWpPreview] = useState<WpRender | null>(null);
   const wp = wpPreview ?? wpCommitted;
@@ -902,26 +903,31 @@ export default function MessagesContent({
     }
   }, [groupName, selectedUserIds, creatingGroup, loadData]);
 
+  // Tải 1 ảnh / video lên rồi gửi (chọn tệp, dán Ctrl+V, kéo thả)
+  const sendMediaFile = useCallback(async (rawFile: File) => {
+    if (!activeChat) return;
+    const isVideo = rawFile.type.startsWith("video/");
+    const toastId = toast.loading(isVideo ? tr("Đang tải video…", "Uploading video…") : tr("Đang gửi ảnh…", "Sending photo…"));
+    try {
+      const url = await uploadMedia(rawFile, (pct) => isVideo && toast.loading(tr(`Đang tải video… ${pct}%`, `Uploading video… ${pct}%`), { id: toastId }));
+      toast.dismiss(toastId);
+      handleSendMessage(null, url, isVideo ? "VIDEO" : "IMAGE");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : tr("Lỗi mạng khi tải lên.", "Network error while uploading."), { id: toastId });
+    }
+  }, [activeChat, handleSendMessage]);
+
   const handleUploadImage = useCallback(() => {
     if (!activeChat) return;
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = "image/*,video/*";
-    fileInput.onchange = async () => {
+    fileInput.onchange = () => {
       const rawFile = fileInput.files?.[0];
-      if (!rawFile) return;
-      const isVideo = rawFile.type.startsWith("video/");
-      const toastId = toast.loading(isVideo ? tr("Đang tải video…", "Uploading video…") : tr("Đang gửi ảnh…", "Sending photo…"));
-      try {
-        const url = await uploadMedia(rawFile, (pct) => isVideo && toast.loading(tr(`Đang tải video… ${pct}%`, `Uploading video… ${pct}%`), { id: toastId }));
-        toast.dismiss(toastId);
-        handleSendMessage(null, url, isVideo ? "VIDEO" : "IMAGE");
-      } catch (err) {
-        toast.error(err instanceof Error && err.message ? err.message : tr("Lỗi mạng khi tải lên.", "Network error while uploading."), { id: toastId });
-      }
+      if (rawFile) sendMediaFile(rawFile);
     };
     fileInput.click();
-  }, [activeChat, handleSendMessage]);
+  }, [activeChat, sendMediaFile]);
 
   // Tin soạn sẵn (VD bấm "Muốn làm mẫu này" trong Menu): { to, text } trong sessionStorage → mở đúng
   // cuộc trò chuyện với người đó là điền sẵn vào ô nhập (người dùng tự bấm gửi).
@@ -1031,6 +1037,12 @@ export default function MessagesContent({
   // Tên hiển thị trong nhóm: nạp trước khi vẽ dòng tin (MessageRow đọc qua groupNick)
   setGroupNicks(activeGroup?.id, activeGroup?.groupNicknames);
   const nickOf = (uid: string, fallback: string | null) => (activeGroup?.groupNicknames?.[uid]) || fallback;
+  // Đầu nhóm: thành viên trừ mình (đếm online + hàng mặt). Khoá theo id + tên + ảnh → thanh đầu (memo) không vẽ lại mỗi lần tải danh sách.
+  const groupPeopleKey = activeGroup ? activeGroup.participants.map((p) => `${p.id}:${nickOf(p.id, p.name)}:${p.avatarUrl ?? ""}`).join("|") : "";
+  const groupPeople = useMemo(
+    () => (activeGroup ? activeGroup.participants.filter((p) => p.id !== currentUser?.id).map((p) => ({ id: p.id, name: nickOf(p.id, p.name), avatarUrl: p.avatarUrl })) : undefined),
+    [groupPeopleKey, currentUser?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // Mình nhắn tiếng Việt → mình đọc được tiếng Việt: không tự dịch tin tiếng Việt của người khác sang tiếng Anh nữa.
   // Đánh dấu NGAY lúc vẽ (các dòng tin bên dưới xin dịch trong effect của chúng — chạy trước effect của component cha).
   const iWriteVi = useMemo(() => chatMessages.some((m) => m.senderId === currentUser?.id && m.type === "TEXT" && detectTextLang(m.content) === "vi"), [chatMessages, currentUser?.id]);
@@ -1323,11 +1335,12 @@ export default function MessagesContent({
 
   // ----- Hàm ỔN ĐỊNH cho khung tin / khung soạn tin (React.memo): gọi bản mới nhất qua ref → 2 khung đó không vẽ lại chỉ
   // vì các hàm này được tạo lại (activeChat / danh sách hội thoại đổi).
-  const latest = useRef({ handleSendMessage, handleUploadImage, notifyTyping });
-  latest.current = { handleSendMessage, handleUploadImage, notifyTyping };
+  const latest = useRef({ handleSendMessage, handleUploadImage, sendMediaFile, notifyTyping });
+  latest.current = { handleSendMessage, handleUploadImage, sendMediaFile, notifyTyping };
   const send = useCallback<SendFn>((content, type, reuseClientId, opts) => latest.current.handleSendMessage(null, content, type, reuseClientId, opts), []);
   const sendText = useCallback((text: string) => { latest.current.handleSendMessage(null, text); }, []);
   const uploadPhoto = useCallback(() => latest.current.handleUploadImage(), []);
+  const sendFile = useCallback((f: File) => latest.current.sendMediaFile(f), []);
   const typingPing = useCallback(() => latest.current.notifyTyping(), []);
   const openStudio = useCallback(() => setStudioOpen(true), []);
   const openConsult = useCallback((image: string | null) => setConsult({ image }), []);
@@ -1596,6 +1609,7 @@ export default function MessagesContent({
               onReport={openReport}
               onToggleBlock={handleToggleBlock}
               groupMembers={activeGroup?.participants.length}
+              groupPeople={groupPeople}
               meetingCount={meetingCount}
               scheduledLive={scheduledLive}
               onGroupInfo={() => setGroupInfoOpen(true)}
@@ -1661,6 +1675,7 @@ export default function MessagesContent({
                 partnerWrote={partnerWrote}
                 onSend={send}
                 onPhoto={uploadPhoto}
+                onSendFile={sendFile}
                 onTyping={typingPing}
                 onStudio={openStudio}
                 onConsult={openConsult}
@@ -1782,6 +1797,7 @@ export default function MessagesContent({
               : activeChat.name
           }
           state={wpState}
+          groupDefault={groupWpDefault}
           market={currentUser?.market ?? null}
           onPreview={setWpPreview}
           onClose={closeWallpaper}

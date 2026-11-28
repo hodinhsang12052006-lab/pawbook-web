@@ -6,7 +6,7 @@ import React, { memo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Flag, MoreVertical, Palette, Phone, ShieldCheck, ShieldOff, Users, Video } from "lucide-react";
 import { avatarSrc } from "@/lib/avatar";
-import { useIsOnline, lastActiveLabel } from "@/lib/presence";
+import { useIsOnline, useOnlineCount, lastActiveLabel } from "@/lib/presence";
 import { preloadCallSdk } from "@/lib/callPreload";
 import { useCallManager } from "@/lib/CallManagerContext";
 import VerifiedBadge, { isVerifiedRole } from "@/components/ui/VerifiedBadge";
@@ -33,6 +33,8 @@ type Props = {
   onToggleBlock: () => void;
   /** Nhóm: số thành viên, số người đang họp, mở bảng thành viên + lịch, mở cuộc họp nhóm */
   groupMembers?: number;
+  /** Nhóm: thành viên (trừ mình) — đếm người đang online + hàng ảnh đại diện chồng nhau */
+  groupPeople?: { id: string; name: string | null; avatarUrl: string | null }[];
   meetingCount?: number;
   /** tên lịch họp đã hẹn đang tới giờ */
   scheduledLive?: string | null;
@@ -40,13 +42,15 @@ type Props = {
   onGroupMeet?: () => void;
 };
 
-function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveAt, phoneVerified, wpSeen, blocked, blockBusy, onBack, onWallpaper, onReport, onToggleBlock, groupMembers, meetingCount = 0, scheduledLive, onGroupInfo, onGroupMeet }: Props) {
+function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveAt, phoneVerified, wpSeen, blocked, blockBusy, onBack, onWallpaper, onReport, onToggleBlock, groupMembers, groupPeople, meetingCount = 0, scheduledLive, onGroupInfo, onGroupMeet }: Props) {
   useTr(); // render lại khi đổi VI/EN
   const [showChatMenu, setShowChatMenu] = useState(false);
   const { startCall } = useCallManager();
   // Trạng thái THẬT của đối phương đang chat.
   // Chỉ theo dõi online khi đã có cuộc trò chuyện chung (server từ chối người lạ).
   const partnerOnline = useIsOnline(!chat.isGroup && chat.conversationId ? chat.id : null);
+  const peopleIds = chat.isGroup && !bubble && groupPeople ? groupPeople.map((p) => p.id) : [];
+  const onlineCount = useOnlineCount(peopleIds);
   const call = (kind: "audio" | "video") =>
     startCall({ id: chat.id, name: chat.name, avatarUrl: chat.avatarUrl, isGroup: chat.isGroup, conversationId: chat.conversationId }, kind);
   const openWallpaper = () => {
@@ -68,10 +72,10 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
         )}
         <div className="relative flex-shrink-0">
           {chat.isGroup ? (
-            <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-slate-900 ring-1 ring-white/10">
+            <button type="button" onClick={onGroupInfo} aria-label={tr("Thành viên & lịch làm việc", "Members & schedule")} className="m-head-link flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-slate-900 ring-1 ring-white/10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {chat.avatarUrl ? <img src={chat.avatarUrl} alt="" className="h-full w-full object-cover" data-group-avatar /> : <Users className="h-5 w-5 text-fuchsia-300" />}
-            </span>
+            </button>
           ) : (
             <PresenceAvatar watch={!!chat.conversationId} userId={chat.id} src={avatarSrc(chat.avatarUrl, chat.name, chat.id)} alt={chat.name} size="h-10 w-10" />
           )}
@@ -80,7 +84,7 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
           <h3 className="flex min-w-0 items-center gap-1 text-sm font-bold text-slate-100">
             {/* Điện thoại: chạm vào tên để xem hồ sơ (chỗ chật, ẩn chữ "Xem hồ sơ" để không đè nút gọi). */}
             {chat.isGroup ? (
-              <button type="button" onClick={onGroupInfo} data-group-title className="truncate text-left hover:text-pink-200">{chat.name}</button>
+              <button type="button" onClick={onGroupInfo} data-group-title className="m-head-link truncate text-left hover:text-pink-200">{chat.name}</button>
             ) : (
               <Link href={`/profile/${chat.id}`} className="truncate hover:text-pink-200">{chat.name}</Link>
             )}
@@ -96,15 +100,32 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
               </span>
             ) : chat.isGroup ? (
               meetingCount > 0 && !bubble ? (
-                <button type="button" onClick={onGroupMeet} data-meeting-live className="flex items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
+                <button type="button" onClick={onGroupMeet} data-meeting-live className="m-head-link flex items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />{tr(`Đang họp · ${meetingCount} người — Tham gia`, `Meeting · ${meetingCount} — Join`)}
                 </button>
               ) : scheduledLive && !bubble ? (
-                <button type="button" onClick={onGroupMeet} data-meeting-scheduled className="flex min-w-0 items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
+                <button type="button" onClick={onGroupMeet} data-meeting-scheduled className="m-head-link flex min-w-0 items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
                   <span className="h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-emerald-400" /><span className="truncate">{tr(`Tới giờ họp: ${scheduledLive} — Tham gia`, `Meeting time: ${scheduledLive} — Join`)}</span>
                 </button>
               ) : (
-                <button type="button" onClick={onGroupInfo} className="hover:text-slate-200">{groupMembers ? tr(`${groupMembers} thành viên · Xem lịch làm việc`, `${groupMembers} members · Schedule`) : tr("Nhóm trò chuyện", "Group chat")}</button>
+                <button type="button" onClick={onGroupInfo} data-group-sub className="m-head-link flex min-w-0 items-center gap-1.5 hover:text-slate-200">
+                  {groupMembers ? (
+                    <>
+                      <span>{tr(`${groupMembers} thành viên`, `${groupMembers} members`)}</span>
+                      {onlineCount > 0 && (
+                        <span className="flex items-center gap-1 font-semibold text-emerald-300" data-group-online={onlineCount}>
+                          <span aria-hidden className="font-normal text-slate-500">·</span>
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          {tr(`${onlineCount} đang online`, `${onlineCount} online`)}
+                        </span>
+                      )}
+                      <span aria-hidden className="text-slate-500">·</span>
+                      <span className="truncate">{tr("Lịch làm việc", "Schedule")}</span>
+                    </>
+                  ) : (
+                    tr("Nhóm trò chuyện", "Group chat")
+                  )}
+                </button>
               )
             ) : (
               <>
@@ -167,6 +188,17 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
         {/* Nhóm: họp video nhóm + thành viên & lịch làm việc (không có trong cửa sổ bong bóng) */}
         {chat.isGroup && !bubble && (
           <>
+            {groupPeople && groupPeople.length > 0 && (
+              <button type="button" onClick={onGroupInfo} data-group-faces aria-label={tr("Xem thành viên", "View members")} className="m-head-faces mr-1 hidden items-center rounded-full px-1.5 transition-colors hover:bg-white/[0.06] lg:flex">
+                {groupPeople.slice(0, 5).map((p, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={p.id} src={avatarSrc(p.avatarUrl, p.name || "", p.id)} alt="" title={p.name || ""} className={`h-7 w-7 rounded-full object-cover ring-2 ring-[#241b29] ${i ? "-ml-2" : ""}`} />
+                ))}
+                {groupPeople.length > 5 && (
+                  <span className="-ml-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-700 px-1.5 text-[11px] font-bold text-slate-100 ring-2 ring-[#241b29]">+{groupPeople.length - 5}</span>
+                )}
+              </button>
+            )}
             <button type="button" onClick={onGroupMeet} data-group-meet-btn className="flex h-10 w-10 items-center justify-center rounded-full text-pink-400 transition-colors hover:bg-white/[0.06] hover:text-pink-300" title={tr("Họp nhóm video", "Group video meeting")} aria-label={tr("Họp nhóm video", "Group video meeting")}>
               <Video className="h-[22px] w-[22px]" />
             </button>

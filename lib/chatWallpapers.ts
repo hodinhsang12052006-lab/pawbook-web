@@ -244,9 +244,11 @@ export function validChoice(s: WpState, c: WpChoice | undefined | null): c is Wp
 /** Nền của 1 cuộc trò chuyện: riêng (theo ChatKey, hoặc conversationId cũ chưa đổi được) → chung → mặc định. */
 export function resolveChoice(s: WpState, chatKey: string | null, conversationId?: string | null, groupDefault?: string | null): WpChoice {
   const own = (chatKey && s.byChat?.[chatKey]) || (conversationId && s.byChat?.[conversationId]) || null;
-  if (validChoice(s, own)) return own;
-  // Nền mặc định của NHÓM (VD nhóm nội bộ BitPaw → logo B) thắng nền chung của người xem; nền riêng họ chọn vẫn thắng.
-  if (groupDefault && isPresetId(groupDefault)) return groupDefault;
+  const hasGroupDefault = !!groupDefault && isPresetId(groupDefault);
+  // Nhóm có nền riêng (VD nhóm nội bộ BitPaw → logo B): nền "Mặc định" từng chọn cho nhóm này = nền của nhóm, không phải nền trơn
+  if (validChoice(s, own) && !(hasGroupDefault && own === "default")) return own;
+  // Nền mặc định của NHÓM thắng nền chung của người xem; nền riêng họ chọn (ảnh / nền khác) vẫn thắng.
+  if (hasGroupDefault) return groupDefault!;
   if (validChoice(s, s.all)) return s.all!;
   return "default";
 }

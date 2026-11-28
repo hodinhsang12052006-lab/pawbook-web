@@ -5,7 +5,7 @@
 // gõ phím / mở bảng chỉ vẽ lại khung này; tin mới / gửi tin (MessagesContent đổi state) không vẽ lại khung này
 // (React.memo, mọi prop từ cha đều ổn định giữa các lần gửi).
 import React, { memo, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Smile, Image as ImageIcon, Mic, Plus as PlusIcon, Sparkles as SparklesIcon, SendHorizontal } from "lucide-react";
+import { Smile, Image as ImageIcon, Mic, Plus as PlusIcon, Sparkles as SparklesIcon, SendHorizontal, X as XIcon } from "lucide-react";
 import { CS } from "@/lib/i18n/chatStrings";
 import { tr } from "@/lib/i18n/tr";
 import { useTr } from "@/lib/i18n/useTr";
@@ -27,6 +27,11 @@ function growInput(el: HTMLTextAreaElement | null) {
   el.style.height = `${Math.min(152, el.scrollHeight)}px`;
 }
 const finePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: fine)").matches;
+// Ảnh / video đầu tiên trong bộ nhớ tạm (Ctrl+V ảnh chụp màn hình) hoặc trong tệp kéo thả vào khung soạn tin.
+function firstMediaFile(list: FileList | null | undefined): File | null {
+  for (const f of Array.from(list ?? [])) if (/^(image|video)\//.test(f.type)) return f;
+  return null;
+}
 
 export type SendFn = (content?: string, type?: string, reuseClientId?: string, opts?: { keepPanel?: boolean }) => void | Promise<void>;
 
@@ -66,6 +71,8 @@ type Props = {
   partnerWrote: boolean;
   onSend: SendFn;
   onPhoto: () => void;
+  /** Gửi 1 ảnh / video có sẵn (dán Ctrl+V, kéo thả) — cha tải lên rồi gửi như "Gửi ảnh" */
+  onSendFile: (file: File) => void;
   onTyping: () => void;
   onStudio: () => void;
   onConsult: (image: string | null) => void;
@@ -75,9 +82,36 @@ type Props = {
 
 function ChatComposer({
   apiRef, inputRef, scrollRef, nearBottomRef, jumpSlotRef, panelPushedRef, chat, currentUser, viewerLang, t,
-  assistReady, established, unanswered, partnerWrote, onSend, onPhoto, onTyping, onStudio, onConsult, overlay,
+  assistReady, established, unanswered, partnerWrote, onSend, onPhoto, onSendFile, onTyping, onStudio, onConsult, overlay,
 }: Props) {
   useTr(); // render lại khi đổi VI/EN
+
+  // Ảnh dán (Ctrl+V) / kéo thả: xem trước ngay trên ô nhập, Enter hoặc "Gửi" mới gửi, Esc / × bỏ (không lỡ tay gửi ảnh chụp màn hình).
+  const [pasted, setPasted] = useState<{ file: File; url: string } | null>(null);
+  const pastedRef = useRef(pasted);
+  pastedRef.current = pasted;
+  const takeFile = useCallback((f: File) => {
+    setPasted((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return { file: f, url: URL.createObjectURL(f) };
+    });
+  }, []);
+  const clearPasted = useCallback(() => {
+    setPasted((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, []);
+  const sendPasted = useCallback(() => {
+    const cur = pastedRef.current;
+    if (!cur) return;
+    onSendFile(cur.file);
+    clearPasted();
+    if (inputRef.current?.value.trim()) onSend(); // chữ gõ kèm → gửi luôn sau ảnh
+    inputRef.current?.focus();
+  }, [onSendFile, onSend, clearPasted, inputRef]);
+  useEffect(() => () => { if (pastedRef.current) URL.revokeObjectURL(pastedRef.current.url); }, []);
+  useEffect(() => clearPasted(), [chat.id, clearPasted]); // đổi cuộc trò chuyện → bỏ ảnh đang chờ
 
   // Chỉ đổi khi ô chuyển rỗng ↔ có chữ (bật/tắt nút Gửi) — gõ chữ thường không vẽ lại gì.
   const [hasText, setHasTextState] = useState(false);
@@ -269,8 +303,39 @@ function ChatComposer({
   const clientChat = currentUser?.role === "CLIENT" && !chat.isGroup && (chat.role === "TECHNICIAN" || chat.role === "OWNER");
 
   return (
-    <div ref={composerRef} className="pn-composer relative flex-none z-10 border-t border-white/[0.06] px-2.5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4">
+    <div
+      ref={composerRef}
+      className="pn-composer relative flex-none z-10 border-t border-white/[0.06] px-2.5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4"
+      onDragOver={(e) => { if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault(); }}
+      onDrop={(e) => {
+        const f = firstMediaFile(e.dataTransfer?.files);
+        if (!f) return;
+        e.preventDefault();
+        takeFile(f);
+        inputRef.current?.focus();
+      }}
+    >
       {overlay}
+      {pasted && (
+        <div data-paste-preview="" className="mb-2 flex items-center gap-3 rounded-2xl bg-white/[0.06] p-2 ring-1 ring-white/[0.08]">
+          {pasted.file.type.startsWith("video/") ? (
+            <video src={pasted.url} muted playsInline className="h-16 w-16 flex-none rounded-xl bg-black object-cover" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={pasted.url} alt="" className="h-16 w-16 flex-none rounded-xl bg-black object-cover" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-[var(--m-text)]">{pasted.file.type.startsWith("video/") ? tr("Video sẵn sàng gửi", "Video ready to send") : tr("Ảnh sẵn sàng gửi", "Photo ready to send")}</p>
+            <p className="text-xs text-[var(--m-text-2)]">{tr("Enter để gửi · Esc để bỏ", "Enter to send · Esc to discard")}</p>
+          </div>
+          <button type="button" onClick={clearPasted} aria-label={tr("Bỏ ảnh", "Discard")} className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[var(--m-text-2)] hover:bg-white/[0.08]">
+            <XIcon className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={sendPasted} data-paste-send="" className="flex h-9 flex-none items-center gap-1.5 rounded-full bg-pink-600 px-4 text-sm font-semibold text-white hover:bg-pink-500">
+            <SendHorizontal className="h-4 w-4" />{tr("Gửi", "Send")}
+          </button>
+        </div>
+      )}
       {/* đang gõ → ẩn thanh gợi ý cho ô nhập + bàn phím đủ chỗ (bấm gợi ý xong cũng ẩn: đã dùng).
           Chờ tin MỚI của cuộc trò chuyện nạp xong (không dùng bản lưu trên máy) — không thì thoáng hiện gợi ý theo tin cũ rồi mới đổi. */}
       {/* Bảng Emoji / Nhãn dán / GIF đang mở → ẩn hàng gợi ý (không chen giữa bảng và ô nhập, giữ chỗ cho tin nhắn) */}
@@ -374,7 +439,16 @@ function ChatComposer({
               growInput(e.target);
               if (has) onTyping();
             }}
+            onPaste={(e) => {
+              // Ctrl+V ảnh chụp màn hình / ảnh copy từ web → xem trước để gửi (chữ thường vẫn dán bình thường)
+              const f = firstMediaFile(e.clipboardData?.files);
+              if (!f) return;
+              e.preventDefault();
+              takeFile(f);
+            }}
             onKeyDown={(e) => {
+              if (pastedRef.current && e.key === "Escape") { e.preventDefault(); clearPasted(); return; }
+              if (pastedRef.current && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendPasted(); return; }
               // Điện thoại (chạm): Enter = xuống dòng, gửi bằng nút. Máy tính: Enter gửi, Shift+Enter xuống dòng.
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && finePointer()) {
                 e.preventDefault();

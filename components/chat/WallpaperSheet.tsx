@@ -42,6 +42,7 @@ export default function WallpaperSheet({
   chat,
   sampleSender,
   state,
+  groupDefault,
   market,
   onPreview,
   onClose,
@@ -51,6 +52,8 @@ export default function WallpaperSheet({
   /** Tên người gửi thật hiện trong bong bóng mẫu (1-1: người kia; nhóm: 1 thành viên) */
   sampleSender: string;
   state: WpState;
+  /** Nền riêng của nhóm (VD nhóm nội bộ BitPaw → logo B) — "Mặc định" của nhóm này */
+  groupDefault?: string | null;
   market?: string | null;
   onPreview: (r: WpRender | null) => void;
   onClose: () => void;
@@ -58,7 +61,7 @@ export default function WallpaperSheet({
   useTr();
   const chatKey = chatKeyOf(chat);
   const [mode, setMode] = useState<Mode>("this");
-  const initialFor = (m: Mode) => (m === "this" ? resolveChoice(state, chatKey, chat.conversationId) : validChoice(state, state.all) ? state.all! : "default");
+  const initialFor = (m: Mode) => (m === "this" ? resolveChoice(state, chatKey, chat.conversationId, groupDefault) : validChoice(state, state.all) ? state.all! : "default");
   const [selected, setSelected] = useState<string>(() => initialFor("this"));
   const [draft, setDraft] = useState<Record<string, PhotoMeta>>({});
   const [busy, setBusy] = useState(false);
@@ -164,7 +167,7 @@ export default function WallpaperSheet({
     if (mode === "this") {
       delete s.byChat![chatKey];
       if (chat.conversationId) delete s.byChat![chat.conversationId];
-      setSelected(validChoice(s, s.all) ? s.all! : "default");
+      setSelected(resolveChoice(s, chatKey, chat.conversationId, groupDefault));
     } else {
       delete s.all;
       setSelected("default");
@@ -190,7 +193,7 @@ export default function WallpaperSheet({
     }
     deleteLocalImage(userId, id);
     if (selected === `photo:${id}`) {
-      const fallback = mode === "this" ? resolveChoice(next, chatKey, chat.conversationId) : validChoice(next, next.all) ? next.all! : "default";
+      const fallback = mode === "this" ? resolveChoice(next, chatKey, chat.conversationId, groupDefault) : validChoice(next, next.all) ? next.all! : "default";
       setSelected(photoIdOf(fallback) === id ? "default" : fallback);
     }
   };

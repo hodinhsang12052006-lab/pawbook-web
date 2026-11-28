@@ -89,6 +89,40 @@ export function useIsOnline(userId: string | null | undefined): boolean {
   return userId ? online : false;
 }
 
+/** Số người đang online trong 1 danh sách (đầu nhóm chat). Tối đa 24 người đầu — đủ cho nhóm làm việc, không mở quá nhiều kênh. */
+export function useOnlineCount(userIds: string[]): number {
+  const [count, setCount] = useState(0);
+  const key = userIds.slice(0, 24).join(",");
+
+  useEffect(() => {
+    const ids = key ? key.split(",") : [];
+    const held: { id: string; entry: Entry }[] = [];
+    for (const id of ids) {
+      const entry = acquire(id);
+      if (entry) held.push({ id, entry });
+    }
+    const recount = () => {
+      let n = 0;
+      for (const { id, entry } of held) {
+        try {
+          if (entry.channel.members?.get(id)) n++;
+        } catch {}
+      }
+      setCount(n);
+    };
+    held.forEach(({ entry }) => entry.listeners.add(recount));
+    recount();
+    return () => {
+      held.forEach(({ id, entry }) => {
+        entry.listeners.delete(recount);
+        release(id);
+      });
+    };
+  }, [key]);
+
+  return key ? count : 0;
+}
+
 // "Hoạt động 5 phút trước" — chỉ hiện khi biết mốc hoạt động thật.
 export function lastActiveLabel(iso: string | null | undefined): string | null {
   if (!iso) return null;

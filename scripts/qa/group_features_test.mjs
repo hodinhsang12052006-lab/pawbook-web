@@ -99,7 +99,52 @@ try {
   const cOnline = await pa.locator(`[data-group-member="${c.client.userId}"]`).getAttribute("data-online");
   R.check("U1", "Bấm 'Thành viên & lịch' → thấy đủ 3 thành viên; Bình đang mở app → chấm 'Đang hoạt động'; Chi chưa mở → không", rows === 3 && bOnline && cOnline === "0", JSON.stringify({ rows, bOnline, cOnline }));
 
+  await pa.keyboard.press("Escape");
+  await sleep(400);
+
+  // Đầu nhóm gọn: tên + dòng phụ sát nhau (trước đây luật nút 44px đẩy cách 44px, thanh cao 100px) + số người đang online
+  const head = await pa.evaluate(() => {
+    const h = document.querySelector("[data-group-title]")?.closest("h3");
+    const sub = document.querySelector("[data-group-sub]");
+    const bar = h?.closest(".pn-glass-bar");
+    if (!h || !sub || !bar) return null;
+    return { gap: Math.round(sub.getBoundingClientRect().top - h.getBoundingClientRect().bottom), bar: Math.round(bar.getBoundingClientRect().height), online: sub.querySelector("[data-group-online]")?.getAttribute("data-group-online") ?? null, faces: document.querySelectorAll("[data-group-faces] img").length };
+  });
+  R.check("H1", "Đầu nhóm gọn (tên ↔ dòng phụ ≤ 6px, thanh ≤ 72px), dòng phụ '… thành viên · 1 đang online', hàng mặt 2 thành viên khác", !!head && head.gap <= 6 && head.bar <= 72 && head.online === "1" && head.faces === 2, JSON.stringify(head));
+
+  // Dán ảnh chụp màn hình (Ctrl+V) vào ô nhập → xem trước; Esc bỏ; dán lại + Enter → gửi tin ảnh
+  const pasteShot = () => pb.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 320; c.height = 200;
+    const g = c.getContext("2d");
+    g.fillStyle = "#db2777"; g.fillRect(0, 0, 320, 200);
+    g.fillStyle = "#fff"; g.font = "28px sans-serif"; g.fillText("QA screenshot", 40, 110);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "image.png", { type: "image/png" }));
+    const ta = document.querySelector("[data-chat-input]");
+    ta.focus();
+    ta.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await pasteShot();
+  const prev1 = await pb.locator("[data-paste-preview]").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+  await pb.locator("[data-chat-input]").press("Escape");
+  const gone = await pb.locator("[data-paste-preview]").waitFor({ state: "detached", timeout: 3000 }).then(() => true).catch(() => false);
+  await pasteShot();
+  await pb.locator("[data-paste-preview]").waitFor({ timeout: 5000 });
+  await pb.locator("[data-chat-input]").press("Enter");
+  let imgSent = false;
+  for (let i = 0; i < 20 && !imgSent; i++) {
+    await sleep(1000);
+    const m = await a.client.req(`/api/messages?conversationId=${gid}`);
+    imgSent = (m.data.messages || []).some((x) => x.type === "IMAGE" && x.senderId === b.client.userId);
+  }
+  const shownA = await pa.locator("[data-msg-type='IMAGE'], .m-scroll img[src*='upload'], .m-scroll img[src*='blob'], .m-scroll img[src^='/']").first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+  R.check("P1", "Ctrl+V ảnh chụp màn hình → hiện xem trước; Esc bỏ; dán lại + Enter → gửi tin ảnh, cả nhóm nhận", prev1 && gone && imgSent, JSON.stringify({ prev1, gone, imgSent, shownA }));
+
   // Lịch làm việc qua giao diện
+  await pa.locator("[data-group-info-btn]").click();
+  await pa.locator("[data-group-info]").waitFor({ timeout: 10000 });
   await pa.locator("[data-tab-schedule]").click();
   await pa.locator("[data-shift-add]").click();
   await pa.locator("[data-shift-user]").selectOption(b.client.userId);

@@ -80,6 +80,7 @@ import PusherStatusBanner from "@/components/PusherStatusBanner";
 import NativeAppBridge from "@/components/NativeAppBridge";
 import PushPrompt from "@/components/PushPrompt";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import AppUpdateWatcher from "@/components/AppUpdateWatcher";
 import NotInBubble from "@/components/NotInBubble";
 
 export default async function RootLayout({
@@ -153,6 +154,7 @@ export default async function RootLayout({
                 </div>
                 <NativeAppBridge />
                 <ServiceWorkerRegister />
+                <AppUpdateWatcher />
                 {/* Gợi ý ngôn ngữ: thanh trong luồng ở đầu trang (landing + app); /auth/* đặt viên riêng ở hàng trên cột form, ngay trên form. */}
                 <div data-bubble-hide className="contents">
                   <NotInBubble>

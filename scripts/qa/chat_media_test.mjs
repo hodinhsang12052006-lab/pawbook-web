@@ -780,7 +780,7 @@ const tileSize = await sheet.evaluate((d) => {
   const first = d.querySelector("button[data-wp] .pn-wp-swatch")?.getBoundingClientRect();
   return { add: add && [Math.round(add.width), Math.round(add.height)], preset: first && [Math.round(first.width), Math.round(first.height)], sameRow: !!add && !!first && Math.abs(add.top - first.top) < 2 };
 });
-R.check("CM12", "Chat 1-1: menu ⋮ → 'Chat wallpaper' → 16 nền + ô 'Add photo' cùng cỡ, cùng hàng đầu với các ô nền", presets === 16 && photoTile === 1 && tileSize.sameRow && tileSize.add?.join() === tileSize.preset?.join(), JSON.stringify({ presets, photoTile, tileSize }));
+R.check("CM12", "Chat 1-1: menu ⋮ → 'Chat wallpaper' → 17 nền (có nền BitPaw logo B) + ô 'Add photo' cùng cỡ, cùng hàng đầu với các ô nền", presets === 17 && photoTile === 1 && tileSize.sameRow && tileSize.add?.join() === tileSize.preset?.join(), JSON.stringify({ presets, photoTile, tileSize }));
 // chọn nền ở nhóm cuối (Gradients) → thẻ xem trước vẫn nằm trọn trong màn hình (chỉ các ô nền cuộn)
 const dusk = sheet.locator('button[data-wp="dusk"]');
 await dusk.scrollIntoViewIfNeeded();

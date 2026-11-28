@@ -69,7 +69,6 @@ try {
   const dPost = await d.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp giả", startsAt: inHour } });
   const cCancel = await c.client.req(`/api/groups/${gid}/events?eventId=${ev.data.id}`, { method: "DELETE" });
   R.check("E2", "Người ngoài không xem / đặt được lịch họp (404); thành viên không phải người đặt không huỷ được (403)", dEv.status === 404 && dPost.status === 404 && cCancel.status === 403, [dEv.status, dPost.status, cCancel.status]);
-  const now5 = await a.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp ngay", startsAt: new Date(Date.now() + 2 * 60_000).toISOString(), durationMin: 30 } });
 
   // ---------- Giao diện: 3 người, camera / micro giả ----------
   browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=WebRtcHideLocalIpsWithMdns"] });
@@ -112,6 +111,13 @@ try {
   });
   R.check("H1", "Đầu nhóm gọn (tên ↔ dòng phụ ≤ 6px, thanh ≤ 72px), dòng phụ '… thành viên · 1 đang online', hàng mặt 2 thành viên khác", !!head && head.gap <= 6 && head.bar <= 72 && head.online === "1" && head.faces === 2, JSON.stringify(head));
 
+  if (process.env.QA_SHOT) {
+    await pa.screenshot({ path: `${process.env.QA_SHOT}/group_head.png` });
+    await pb.screenshot({ path: `${process.env.QA_SHOT}/group_head_b.png` });
+  }
+  // Lịch 'Họp ngay' tạo SAU khi đo đầu nhóm (tới giờ họp thì dòng phụ đổi thành 'Tới giờ họp — Tham gia')
+  const now5 = await a.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp ngay", startsAt: new Date(Date.now() + 2 * 60_000).toISOString(), durationMin: 30 } });
+
   // Dán ảnh chụp màn hình (Ctrl+V) vào ô nhập → xem trước; Esc bỏ; dán lại + Enter → gửi tin ảnh
   const pasteShot = () => pb.evaluate(async () => {
     const c = document.createElement("canvas");
@@ -129,9 +135,10 @@ try {
   await pasteShot();
   const prev1 = await pb.locator("[data-paste-preview]").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   await pb.locator("[data-chat-input]").press("Escape");
-  const gone = await pb.locator("[data-paste-preview]").waitFor({ state: "detached", timeout: 3000 }).then(() => true).catch(() => false);
+  const pasteGone = await pb.locator("[data-paste-preview]").waitFor({ state: "detached", timeout: 3000 }).then(() => true).catch(() => false);
   await pasteShot();
   await pb.locator("[data-paste-preview]").waitFor({ timeout: 5000 });
+  if (process.env.QA_SHOT) await pb.screenshot({ path: `${process.env.QA_SHOT}/paste_preview.png` });
   await pb.locator("[data-chat-input]").press("Enter");
   let imgSent = false;
   for (let i = 0; i < 20 && !imgSent; i++) {
@@ -140,7 +147,7 @@ try {
     imgSent = (m.data.messages || []).some((x) => x.type === "IMAGE" && x.senderId === b.client.userId);
   }
   const shownA = await pa.locator("[data-msg-type='IMAGE'], .m-scroll img[src*='upload'], .m-scroll img[src*='blob'], .m-scroll img[src^='/']").first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
-  R.check("P1", "Ctrl+V ảnh chụp màn hình → hiện xem trước; Esc bỏ; dán lại + Enter → gửi tin ảnh, cả nhóm nhận", prev1 && gone && imgSent, JSON.stringify({ prev1, gone, imgSent, shownA }));
+  R.check("P1", "Ctrl+V ảnh chụp màn hình → hiện xem trước; Esc bỏ; dán lại + Enter → gửi tin ảnh, cả nhóm nhận", prev1 && pasteGone && imgSent, JSON.stringify({ prev1, pasteGone, imgSent, shownA }));
 
   // Lịch làm việc qua giao diện
   await pa.locator("[data-group-info-btn]").click();

@@ -52,7 +52,9 @@ import { autoTranslates, getTranslation, markViewerReadsVi, useMessageTranslatio
 // đổi route sang app/[lang]/ xoá layout đó; CSS đi cùng component nên không thể bị rơi khi gộp nhánh.
 import "./messenger.css";
 import GroupInfoSheet from "./GroupInfoSheet";
-import { useGroupMeetingCount } from "./GroupMeeting";
+import { useGroupMeetingCount, useScheduledMeetingLive } from "./GroupMeeting";
+import { GROUP_MEET_EVENT } from "./EventCard";
+import { setGroupNicks } from "@/lib/groupNicknames";
 // Họp nhóm video: tải khi mở (không nằm trong bundle chat)
 const GroupMeeting = dynamic(() => import("./GroupMeeting"), { ssr: false });
 
@@ -370,6 +372,7 @@ export default function MessagesContent({
         unreadCount: conv.unreadCount || 0,
         partnerLastReadAt: conv.partnerLastReadAt || null,
         groupAvatarUrl: conv.groupAvatarUrl || null,
+        groupNicknames: conv.groupNicknames || null,
         messages: (conv.messages || []).map((m: any) => ({
           id: m.id, body: m.body, type: m.type || "TEXT", senderId: m.senderId,
           conversationId: m.conversationId,
@@ -1015,6 +1018,19 @@ export default function MessagesContent({
   // Đoạn chat đã qua lại vài lượt (mỗi bên ≥ 3 tin) → hàng "Gợi ý" thu thành 1 nút nhỏ, nhường chỗ cho tin nhắn
   const activeGroup = activeChat?.isGroup ? conversations.find((c) => c.id === (activeChat.conversationId || activeChat.id)) ?? null : null;
   const meetingCount = useGroupMeetingCount(activeGroup?.id ?? null, currentUser?.id);
+  const scheduledLive = useScheduledMeetingLive(activeGroup?.id ?? null);
+  // Thẻ "📅 Lịch họp" → "Tham gia họp" (EventCard phát sự kiện) → mở cuộc họp của nhóm đang mở
+  useEffect(() => {
+    const onMeet = (e: Event) => {
+      const cid = (e as CustomEvent<{ conversationId?: string }>).detail?.conversationId;
+      if (activeGroup && (!cid || cid === activeGroup.id)) { setGroupInfoOpen(false); setMeetingOpen(true); }
+    };
+    window.addEventListener(GROUP_MEET_EVENT, onMeet);
+    return () => window.removeEventListener(GROUP_MEET_EVENT, onMeet);
+  }, [activeGroup]);
+  // Tên hiển thị trong nhóm: nạp trước khi vẽ dòng tin (MessageRow đọc qua groupNick)
+  setGroupNicks(activeGroup?.id, activeGroup?.groupNicknames);
+  const nickOf = (uid: string, fallback: string | null) => (activeGroup?.groupNicknames?.[uid]) || fallback;
   // Mình nhắn tiếng Việt → mình đọc được tiếng Việt: không tự dịch tin tiếng Việt của người khác sang tiếng Anh nữa.
   // Đánh dấu NGAY lúc vẽ (các dòng tin bên dưới xin dịch trong effect của chúng — chạy trước effect của component cha).
   const iWriteVi = useMemo(() => chatMessages.some((m) => m.senderId === currentUser?.id && m.type === "TEXT" && detectTextLang(m.content) === "vi"), [chatMessages, currentUser?.id]);
@@ -1581,6 +1597,7 @@ export default function MessagesContent({
               onToggleBlock={handleToggleBlock}
               groupMembers={activeGroup?.participants.length}
               meetingCount={meetingCount}
+              scheduledLive={scheduledLive}
               onGroupInfo={() => setGroupInfoOpen(true)}
               onGroupMeet={() => { setGroupInfoOpen(false); setMeetingOpen(true); }}
             />
@@ -1791,7 +1808,7 @@ export default function MessagesContent({
           convId={activeGroup.id}
           name={activeGroup.name || tr("Nhóm trò chuyện", "Group chat")}
           avatarUrl={activeGroup.groupAvatarUrl}
-          members={activeGroup.participants.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, role: p.role, lastActiveAt: p.lastActiveAt }))}
+          members={activeGroup.participants.map((p) => ({ id: p.id, name: nickOf(p.id, p.name), avatarUrl: p.avatarUrl, role: p.role, lastActiveAt: p.lastActiveAt }))}
           me={currentUser.id}
           meetingCount={meetingCount}
           onMeet={() => { setGroupInfoOpen(false); setMeetingOpen(true); }}
@@ -1803,7 +1820,7 @@ export default function MessagesContent({
           convId={activeGroup.id}
           groupName={activeGroup.name || tr("Nhóm trò chuyện", "Group chat")}
           me={{ id: currentUser.id, name: currentUser.name ?? null }}
-          members={activeGroup.participants.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl }))}
+          members={activeGroup.participants.map((p) => ({ id: p.id, name: nickOf(p.id, p.name), avatarUrl: p.avatarUrl }))}
           onClose={() => setMeetingOpen(false)}
         />
       )}

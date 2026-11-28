@@ -37,6 +37,15 @@ const GROUP = opt("--group", "Họp Nội Bộ BitPaw").slice(0, 60);
 const listOpt = (k: string) => args.flatMap((a, i) => (a === k && args[i + 1] ? [args[i + 1].trim().toLowerCase()] : [])).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 const ADD = listOpt("--add");
 const REMOVE = new Set(listOpt("--remove"));
+// --name "<email>=<Tên>": đổi TÊN TÀI KHOẢN (dùng cho tài khoản nhân viên nội bộ Bitpaw).
+// --nick "<email>=<Tên>": tên hiển thị CHỈ TRONG NHÓM (tài khoản thật như admin "PawNail Jobs" giữ tên ở nơi khác).
+// --clean-welcome: xoá tin chào mừng mẫu do script đăng trước đây.
+const pairOpt = (k: string) =>
+  args.flatMap((a, i) => (a === k && args[i + 1] ? [args[i + 1]] : []))
+    .map((v) => { const at = v.indexOf("="); return at > 0 ? [v.slice(0, at).trim().toLowerCase(), v.slice(at + 1).trim().slice(0, 40)] as const : null; })
+    .filter((x): x is readonly [string, string] => !!x && !!x[1]);
+const NAMES = pairOpt("--name");
+const NICKS = pairOpt("--nick");
 const OUT = opt("--out", path.join(os.homedir(), "Desktop", "BitPaw-tai-khoan-nhan-vien.txt"));
 const LOGO = "/logo_b.jpg";
 const DOMAIN = "staff.pawnailjobs.demo";
@@ -99,6 +108,14 @@ for (const email of ADD) {
     rows.push({ name, email, password: pw, status: "tạo mới (đổi mật khẩu bằng Quên mật khẩu)" });
   }
 }
+// Đổi tên tài khoản nhân viên (--name)
+for (const [email, name] of NAMES) {
+  const u = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (!u) { console.log(`  (bỏ qua --name: chưa có tài khoản ${email})`); continue; }
+  await prisma.user.update({ where: { id: u.id }, data: { name } });
+  const row = rows.find((r) => r.email === email);
+  if (row) row.name = name;
+}
 // Danh sách nhân viên (AppSetting staff_user_ids) = cũ + mới − bỏ. Nhóm luôn đúng bằng danh sách này.
 let staff: string[] = [];
 try { staff = JSON.parse((await getSetting("staff_user_ids").catch(() => null)) || "[]"); } catch {}
@@ -124,8 +141,26 @@ if (group) {
   const c = await prisma.conversation.create({ data: { isGroup: true, name: GROUP, participants: { connect: members.map((id) => ({ id })) } }, select: { id: true } });
   groupId = c.id;
   await setSetting("staff_group_id", groupId);
-  // Tin đầu tiên để nhóm hiện ngay trong danh sách tin nhắn của mọi người
-  await prisma.message.create({ data: { conversationId: groupId, senderId: ids[0], body: `Chào mừng mọi người vào ${GROUP} 👋` } });
+  // Tin hệ thống đầu tiên để nhóm hiện ngay trong danh sách tin nhắn của mọi người
+  await prisma.message.create({ data: { conversationId: groupId, senderId: members[0], type: "SYSTEM", body: `Nhóm ${GROUP} đã được tạo` } });
+}
+// Tên hiển thị trong nhóm (--nick) → AppSetting group_nicknames { groupId: { userId: tên } }
+if (NICKS.length) {
+  let all: Record<string, Record<string, string>> = {};
+  try { all = JSON.parse((await getSetting("group_nicknames")) || "{}"); } catch {}
+  const mine = all[groupId] || {};
+  for (const [email, name] of NICKS) {
+    const u = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (u) mine[u.id] = name;
+    else console.log(`  (bỏ qua --nick: chưa có tài khoản ${email})`);
+  }
+  all[groupId] = mine;
+  await setSetting("group_nicknames", JSON.stringify(all));
+}
+// Xoá tin chào mừng mẫu do script đăng ("Chào mừng mọi người vào …")
+if (flag("--clean-welcome")) {
+  const del = await prisma.message.deleteMany({ where: { conversationId: groupId, body: { startsWith: "Chào mừng mọi người vào" } } });
+  console.log(`Đã xoá ${del.count} tin chào mừng mẫu.`);
 }
 let avatars: Record<string, string> = {};
 try { avatars = JSON.parse((await getSetting(GROUP_AVATARS_KEY)) || "{}"); } catch {}

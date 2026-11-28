@@ -1,5 +1,7 @@
 "use client";
 
+import EventCard from "./EventCard";
+import { groupNick } from "@/lib/groupNicknames";
 import React from "react";
 import { AlertCircle, Check, CheckCheck, Clock, Phone, PhoneMissed, Video, RefreshCw, SmilePlus, Copy, ImageOff, Play } from "lucide-react";
 import VoiceMessage from "./VoiceMessage";
@@ -216,6 +218,21 @@ function MessageRowImpl({
     );
   }
 
+  if (msg.type === "EVENT") {
+    // Thẻ lịch họp nhóm (components/chat/EventCard.tsx)
+    return (
+      <React.Fragment key={msg.id || idx}>
+        {dateSeparator}
+        <div className={`m-row flex w-full ${isSelf ? "justify-end" : "justify-start"} ${group && !isSelf ? "pl-9" : ""} ${animClass}`}>
+          <div className="flex max-w-full flex-col">
+            {group && !isSelf && <span className="m-sender">{groupNick(msg.conversationId, msg.senderId, msg.sender?.name)}</span>}
+            <EventCard body={msg.content} conversationId={msg.conversationId} isSelf={isSelf} />
+          </div>
+        </div>
+      </React.Fragment>
+    );
+  }
+
   if (msg.type === "SYSTEM" || msg.type === "ATTENDANCE") {
     // Tin hệ thống (và bản ghi chấm công cũ): đúng nội dung đã lưu, không chữ cố định, không biểu tượng robot.
     return (
@@ -371,7 +388,7 @@ function MessageRowImpl({
           </button>
         )}
         <div className={`m-col relative flex flex-col ${isSelf ? "items-end" : "items-start"} ${group ? "m-col-group" : ""}`}>
-          {group && !isSelf && !groupedWithPrev && <span className="m-sender">{msg.sender?.name}</span>}
+          {group && !isSelf && !groupedWithPrev && <span className="m-sender">{groupNick(msg.conversationId, msg.senderId, msg.sender?.name)}</span>}
 
           <div className="relative select-none [-webkit-touch-callout:none] sm:select-text" tabIndex={canReact ? 0 : undefined} {...pressHandlers}>
             <span className="sr-only">{srLabel}</span>

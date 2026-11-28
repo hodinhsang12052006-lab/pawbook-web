@@ -53,7 +53,7 @@ export function sameChatGroup(
   b: { senderId: string; type?: string; createdAt: string } | null
 ): boolean {
   if (!a || !b || a.senderId !== b.senderId) return false;
-  if (a.type === "SYSTEM" || b.type === "SYSTEM" || a.type === "CALL" || b.type === "CALL" || a.type === "ATTENDANCE" || b.type === "ATTENDANCE") return false;
+  if (a.type === "SYSTEM" || b.type === "SYSTEM" || a.type === "CALL" || b.type === "CALL" || a.type === "ATTENDANCE" || b.type === "ATTENDANCE" || a.type === "EVENT" || b.type === "EVENT") return false;
   const ta = new Date(a.createdAt), tb = new Date(b.createdAt);
   return ta.toDateString() === tb.toDateString() && Math.abs(tb.getTime() - ta.getTime()) <= 5 * 60_000;
 }

@@ -71,10 +71,15 @@ try {
   const fake = await outsider.req("/api/conversations", { method: "POST", json: { isGroup: true, name: "Họp Nội Bộ BitPaw", participantIds: [a.userId] } });
   R.check("T2c", "Người thường không tạo được nhóm giả tên 'Họp Nội Bộ BitPaw' (tên giữ chỗ)", fake.status === 400, fake.status);
 
-  const out2 = run("--remove", newStaff);
+  const out2 = run("--remove", newStaff, "--name", `${creds[0].email}=Khôi Tech`, "--nick", `${boss.body.email}=Sang ADMIN`, "--clean-welcome");
   const file2 = fs.readFileSync(OUT, "utf8");
   const list2 = await a.req("/api/messages");
   const groups = (list2.data.conversations || []).filter((c) => c.isGroup && c.name === "Họp Nội Bộ BitPaw");
+  const g2 = groups[0] || {};
+  const renamed = g2.participants?.some((p) => p.id === a.userId && p.name === "Khôi Tech");
+  const nick = g2.groupNicknames?.[boss.client.userId] === "Sang ADMIN";
+  const welcomeGone = !JSON.stringify((await a.req(`/api/messages?conversationId=${g?.id}`)).data).includes("Chào mừng mọi người vào");
+  R.check("T6b", "--name đổi tên tài khoản nhân viên (Bitpaw 1 → Khôi Tech); --nick đặt tên trong nhóm (chủ → Sang ADMIN); --clean-welcome xoá tin chào mừng mẫu", !!renamed && nick && welcomeGone, JSON.stringify({ renamed, nick, welcomeGone }));
   const nsAfter = await ns.req(`/api/conversations?id=${g?.id}`);
   R.check("T6", "Chạy lại với --remove: không tạo trùng tài khoản / nhóm, giữ mật khẩu cũ; người bị bỏ quyền rời nhóm (không mở được nhóm nữa)",
     /0 tài khoản mới/.test(out2) && /giữ mật khẩu cũ/.test(file2) && groups.length === 1 && groups[0].participants.length === 11 && nsAfter.status === 404 && (await new Client().login(creds[2].email, creds[2].pw)).ok,

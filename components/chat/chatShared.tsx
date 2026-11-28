@@ -104,6 +104,8 @@ export interface ConversationType {
   partnerLastReadAt?: string | null;
   /** Ảnh nhóm (VD logo công ty cho nhóm nhân viên) — lib/conversationReads GROUP_AVATARS_KEY */
   groupAvatarUrl?: string | null;
+  /** Tên hiển thị trong nhóm { userId: tên } (lib/groupNicknames) */
+  groupNicknames?: Record<string, string> | null;
 }
 
 export interface ActiveChatType {

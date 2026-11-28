@@ -4,6 +4,16 @@ import { getSetting } from "@/lib/settings";
 /** Ảnh đại diện NHÓM chat (VD nhóm nhân viên mang logo công ty) — AppSetting "group_avatars" = { convId: url }.
  *  Không thêm cột vào bảng Conversation (DB production chưa có cột thì mọi truy vấn tin nhắn sẽ hỏng). */
 export const GROUP_AVATARS_KEY = "group_avatars";
+/** Tên hiển thị trong nhóm (lib/groupNicknames) — AppSetting "group_nicknames" = { convId: { userId: tên } }. */
+export const GROUP_NICKNAMES_KEY = "group_nicknames";
+async function groupNicknames(): Promise<Record<string, Record<string, string>>> {
+  try {
+    const m = JSON.parse((await getSetting(GROUP_NICKNAMES_KEY)) || "{}");
+    return m && typeof m === "object" ? m : {};
+  } catch {
+    return {};
+  }
+}
 async function groupAvatars(): Promise<Record<string, string>> {
   try {
     const m = JSON.parse((await getSetting(GROUP_AVATARS_KEY)) || "{}");
@@ -75,7 +85,7 @@ export async function getConversationMeta(
   conversations: { id: string; participants: { id: string }[]; messages?: { senderId: string; createdAt: Date }[] }[]
 ) {
   const convIds = conversations.map((c) => c.id);
-  const [marks, avatars] = await Promise.all([getReadMarks(convIds), groupAvatars()]);
+  const [marks, avatars, nicks] = await Promise.all([getReadMarks(convIds), groupAvatars(), groupNicknames()]);
   const myMark = new Map(marks.filter((m) => m.userId === userId).map((m) => [m.conversationId, m.lastReadAt]));
   const otherMarks = marks.filter((m) => m.userId !== userId);
 
@@ -121,6 +131,7 @@ export async function getConversationMeta(
       {
         unreadCount: unreadCounts[i],
         groupAvatarUrl: typeof avatars[id] === "string" && /^(https:\/\/|\/)/.test(avatars[id]) ? avatars[id] : null,
+        groupNicknames: nicks[id] && typeof nicks[id] === "object" ? nicks[id] : null,
         partnerLastReadAt:
           otherMarks
             .filter((m) => m.conversationId === id)
@@ -131,7 +142,7 @@ export async function getConversationMeta(
     ])
   );
   return {
-    conv: (id: string) => byConv.get(id) ?? { unreadCount: 0, groupAvatarUrl: null, partnerLastReadAt: null },
+    conv: (id: string) => byConv.get(id) ?? { unreadCount: 0, groupAvatarUrl: null, groupNicknames: null, partnerLastReadAt: null },
     lastActiveAt: (uid: string) => lastActive.get(uid)?.toISOString() ?? null,
   };
 }

@@ -21,6 +21,12 @@ export function mediaPreview(type: string | null | undefined, body: string | nul
       const glyph = Object.prototype.hasOwnProperty.call(STICKER_GLYPH, b) ? STICKER_GLYPH[b] : isEmojiOnly(b) ? b : "";
       return `${glyph} ${tr("Nhãn dán", "Sticker")}`.trim();
     }
+    case "EVENT": {
+      // Thẻ lịch họp nhóm: "📅 Lịch họp: <tên>"
+      let title = "";
+      try { title = String(JSON.parse(b).title || ""); } catch {}
+      return `📅 ${tr("Lịch họp", "Meeting")}${title ? `: ${title}` : ""}`;
+    }
     default:
       return null;
   }

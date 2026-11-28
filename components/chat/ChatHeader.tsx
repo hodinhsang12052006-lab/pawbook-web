@@ -34,11 +34,13 @@ type Props = {
   /** Nhóm: số thành viên, số người đang họp, mở bảng thành viên + lịch, mở cuộc họp nhóm */
   groupMembers?: number;
   meetingCount?: number;
+  /** tên lịch họp đã hẹn đang tới giờ */
+  scheduledLive?: string | null;
   onGroupInfo?: () => void;
   onGroupMeet?: () => void;
 };
 
-function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveAt, phoneVerified, wpSeen, blocked, blockBusy, onBack, onWallpaper, onReport, onToggleBlock, groupMembers, meetingCount = 0, onGroupInfo, onGroupMeet }: Props) {
+function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveAt, phoneVerified, wpSeen, blocked, blockBusy, onBack, onWallpaper, onReport, onToggleBlock, groupMembers, meetingCount = 0, scheduledLive, onGroupInfo, onGroupMeet }: Props) {
   useTr(); // render lại khi đổi VI/EN
   const [showChatMenu, setShowChatMenu] = useState(false);
   const { startCall } = useCallManager();
@@ -96,6 +98,10 @@ function ChatHeader({ chat, bubble, locale, typing, connLost, partnerLastActiveA
               meetingCount > 0 && !bubble ? (
                 <button type="button" onClick={onGroupMeet} data-meeting-live className="flex items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />{tr(`Đang họp · ${meetingCount} người — Tham gia`, `Meeting · ${meetingCount} — Join`)}
+                </button>
+              ) : scheduledLive && !bubble ? (
+                <button type="button" onClick={onGroupMeet} data-meeting-scheduled className="flex min-w-0 items-center gap-1.5 font-semibold text-emerald-300 hover:text-emerald-200">
+                  <span className="h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-emerald-400" /><span className="truncate">{tr(`Tới giờ họp: ${scheduledLive} — Tham gia`, `Meeting time: ${scheduledLive} — Join`)}</span>
                 </button>
               ) : (
                 <button type="button" onClick={onGroupInfo} className="hover:text-slate-200">{groupMembers ? tr(`${groupMembers} thành viên · Xem lịch làm việc`, `${groupMembers} members · Schedule`) : tr("Nhóm trò chuyện", "Group chat")}</button>

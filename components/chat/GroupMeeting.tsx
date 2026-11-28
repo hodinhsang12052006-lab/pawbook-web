@@ -12,6 +12,7 @@ import { createIceClient } from "@/lib/calls/iceClient";
 import { tr } from "@/lib/i18n/tr";
 import { useTr } from "@/lib/i18n/useTr";
 import { apiError } from "@/lib/i18n/apiError";
+import { isJoinable } from "@/lib/groupEvents";
 
 export interface MeetingMember { id: string; name: string | null; avatarUrl: string | null }
 type Signal = { type: "offer" | "answer"; sdp: string } | { type: "ice"; candidates: RTCIceCandidateInit[] };
@@ -42,6 +43,27 @@ export function useGroupMeetingCount(convId: string | null, meId: string | null 
     };
   }, [convId, meId]);
   return count;
+}
+
+/** Lịch họp ĐÃ HẸN đang tới giờ (10 phút trước → hết giờ) của nhóm — tên cuộc họp, hoặc null. Kiểm lại mỗi phút. */
+export function useScheduledMeetingLive(convId: string | null): string | null {
+  const [events, setEvents] = useState<{ title: string; next: string | null; durationMin: number }[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!convId) return;
+    let live = true;
+    const load = () =>
+      fetch(`/api/groups/${encodeURIComponent(convId)}/events`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (live) setEvents(d?.events || []); })
+        .catch(() => {});
+    load();
+    const t = setInterval(() => { setNow(Date.now()); load(); }, 60_000);
+    return () => { live = false; clearInterval(t); };
+  }, [convId]);
+  if (!convId) return null;
+  const e = events.find((x) => x.next && isJoinable(new Date(x.next), x.durationMin, now));
+  return e ? e.title : null;
 }
 
 function Tile({ stream, name, self, mirrored, muted }: { stream: MediaStream | null; name: string; self?: boolean; mirrored?: boolean; muted?: boolean }) {

@@ -51,6 +51,26 @@ try {
   const dState = await d.client.req(`/api/group-calls?c=${gid}`);
   R.check("M0", "Người ngoài nhóm không vào được cuộc họp, không xem được ai đang họp (404)", dJoin.status === 404 && dState.status === 404, [dJoin.status, dState.status]);
 
+  // ---------- Lịch họp (API + thẻ trong nhóm + quyền) ----------
+  const inHour = new Date(Date.now() + 3600_000).toISOString();
+  const ev = await b.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp doanh thu tuần", startsAt: inHour, durationMin: 60, repeatWeekly: true } });
+  const evBad = await Promise.all([
+    b.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "x", startsAt: inHour } }),
+    b.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp cũ", startsAt: new Date(Date.now() - 86400_000).toISOString() } }),
+    b.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp dài", startsAt: inHour, durationMin: 900 } }),
+  ]);
+  const cMsgs = await c.client.req(`/api/messages?conversationId=${gid}`);
+  const card = JSON.stringify(cMsgs.data).includes("Họp doanh thu tuần") && JSON.stringify(cMsgs.data).includes('"EVENT"');
+  const cEvents = await c.client.req(`/api/groups/${gid}/events`);
+  R.check("E1", "Đặt lịch họp (lặp hằng tuần) → 201, cả nhóm thấy thẻ 📅 trong tin nhắn + trong danh sách lịch họp; tên quá ngắn / giờ đã qua / dài > 8 giờ → 400",
+    ev.status === 201 && card && cEvents.data.events?.some((e) => e.id === ev.data.id && e.repeatWeekly && e.next) && evBad.every((r) => r.status === 400),
+    JSON.stringify({ ev: ev.status, card, bad: evBad.map((r) => r.status) }));
+  const dEv = await d.client.req(`/api/groups/${gid}/events`);
+  const dPost = await d.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp giả", startsAt: inHour } });
+  const cCancel = await c.client.req(`/api/groups/${gid}/events?eventId=${ev.data.id}`, { method: "DELETE" });
+  R.check("E2", "Người ngoài không xem / đặt được lịch họp (404); thành viên không phải người đặt không huỷ được (403)", dEv.status === 404 && dPost.status === 404 && cCancel.status === 403, [dEv.status, dPost.status, cCancel.status]);
+  const now5 = await a.client.req(`/api/groups/${gid}/events`, { method: "POST", json: { title: "Họp ngay", startsAt: new Date(Date.now() + 2 * 60_000).toISOString(), durationMin: 30 } });
+
   // ---------- Giao diện: 3 người, camera / micro giả ----------
   browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=WebRtcHideLocalIpsWithMdns"] });
   const open = async (u) => {
@@ -89,6 +109,19 @@ try {
   await pa.locator("[data-shift-save]").click();
   const shown = await pa.getByText("Ca sáng QA").first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
   R.check("U2", "Thêm ca qua giao diện (Bình 10:00–14:00) → hiện ngay trong lịch tuần", shown, "");
+  // Đặt lịch họp qua giao diện → thẻ trong nhóm + 'Họp sắp tới'
+  await pa.locator("[data-meeting-add]").click();
+  await pa.locator("[data-meeting-title]").fill("Họp sale QA");
+  await pa.locator("[data-meeting-time]").fill("21:30");
+  await pa.locator("[data-meeting-weekly]").check();
+  await pa.locator("[data-meeting-save]").click();
+  const upcomingUi = await pa.getByText("Họp sale QA").first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+  await pa.keyboard.press("Escape");
+  const cardUi = await pa.locator("[data-event-card]").filter({ hasText: "Họp sale QA" }).first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+  R.check("U2b", "Đặt lịch họp qua giao diện (21:30, hằng tuần) → hiện ở 'Họp sắp tới' + thẻ 📅 trong nhóm", upcomingUi && cardUi, JSON.stringify({ upcomingUi, cardUi }));
+  // Lịch 'Họp ngay' (2 phút nữa) → trong cửa sổ tham gia → đầu nhóm hiện 'Tới giờ họp — Tham gia'
+  const sched = await pb.locator("[data-meeting-scheduled]").waitFor({ timeout: 70000 }).then(() => true).catch(() => false);
+  R.check("U2c", "Lịch họp sắp tới giờ (≤ 10 phút) → đầu nhóm hiện 'Tới giờ họp: … — Tham gia'", now5.status === 201 && sched, JSON.stringify({ now5: now5.status, sched }));
   await pa.keyboard.press("Escape");
 
   // Họp: An bắt đầu → Bình thấy "Đang họp" → vào; Chi vào sau

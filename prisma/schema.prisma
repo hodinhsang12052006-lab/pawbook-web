@@ -326,6 +326,21 @@ model GroupShift {
   @@index([userId, date])
 }
 
+// LỊCH HỌP của nhóm chat (họp video nhóm) — prisma/sql/2026-11-29b_group_events.sql. Đặt lịch → tin thẻ "📅 Lịch họp" trong
+// nhóm (Message type EVENT) + thông báo; lặp hằng tuần được. Giờ lưu UTC (startsAt) — mỗi người xem theo giờ máy mình.
+model GroupEvent {
+  id             String   @id @default(cuid())
+  conversationId String
+  title          String
+  startsAt       DateTime
+  durationMin    Int      @default(60)
+  repeatWeekly   Boolean  @default(false)
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, startsAt])
+}
+
 // SANG / BÁN TIỆM NAIL (mục "Sang tiệm") — prisma/sql/2026-11-28_salon_sales.sql. Chủ tiệm tự đăng, hoặc bài sang tiệm từ
 // nhóm cộng đồng PawNail do bot gửi (source "ingest", đứng tên tài khoản hệ thống như tin tuyển tổng hợp).
 model SalonSale {

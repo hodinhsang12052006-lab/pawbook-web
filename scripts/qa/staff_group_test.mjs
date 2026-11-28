@@ -77,7 +77,13 @@ try {
   const groups = (list2.data.conversations || []).filter((c) => c.isGroup && c.name === "Họp Nội Bộ BitPaw");
   const g2 = groups[0] || {};
   const renamed = g2.participants?.some((p) => p.id === a.userId && p.name === "Khôi Tech");
-  const nick = g2.groupNicknames?.[boss.client.userId] === "Sang ADMIN";
+  // Máy chủ nhớ cài đặt 30 s (lib/settings) → tên trong nhóm vừa đặt có thể hiện sau tối đa 30 s
+  let nick = g2.groupNicknames?.[boss.client.userId] === "Sang ADMIN";
+  for (let i = 0; i < 9 && !nick; i++) {
+    await new Promise((r) => setTimeout(r, 5000));
+    const l = (await a.req("/api/messages")).data.conversations || [];
+    nick = l.find((c) => c.id === g?.id)?.groupNicknames?.[boss.client.userId] === "Sang ADMIN";
+  }
   const welcomeGone = !JSON.stringify((await a.req(`/api/messages?conversationId=${g?.id}`)).data).includes("Chào mừng mọi người vào");
   R.check("T6b", "--name đổi tên tài khoản nhân viên (Bitpaw 1 → Khôi Tech); --nick đặt tên trong nhóm (chủ → Sang ADMIN); --clean-welcome xoá tin chào mừng mẫu", !!renamed && nick && welcomeGone, JSON.stringify({ renamed, nick, welcomeGone }));
   const nsAfter = await ns.req(`/api/conversations?id=${g?.id}`);

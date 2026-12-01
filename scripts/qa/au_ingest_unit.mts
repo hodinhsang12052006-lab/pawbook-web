@@ -8,9 +8,12 @@ const check = (id: string, name: string, ok: boolean, info?: unknown) => {
   console.log(`${ok ? "✅" : "❌"} ${id} ${name}${ok ? "" : ` — ${JSON.stringify(info)}`}`);
   if (!ok) fail++;
 };
-const run = (phone: string, country: string, text: string) => {
+type Out = { ok: boolean; market?: string; state?: string; city?: string; phone?: string; reason?: string };
+const run = (phone: string, country: string, text: string): Out => {
   const r = prepareIngest({ text, phone, country, market: /úc/i.test(country) ? "AU" : "US" } as never, new Set());
-  return r.status === "ok" ? { ok: true, ...(r as unknown as { data: { market: string; state: string; city: string; phone: string } }).data } : { ok: false, reason: (r as { reason?: string }).reason };
+  if (r.status !== "ok") return { ok: false, reason: (r as { reason?: string }).reason };
+  const d = (r as unknown as { data: { market: string; state: string; city: string; phone: string } }).data;
+  return { ok: true, market: d.market, state: d.state, city: d.city, phone: d.phone };
 };
 
 const a = run("0434 344 112", "Úc (Australia)", "Tiệm nail tìm thợ bột, builder gel, full time, partime. Làm được thứ 7. Có đưa đón vùng St Alban. Please call 0434344112");

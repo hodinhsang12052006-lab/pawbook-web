@@ -4,26 +4,15 @@
 
 import * as Sentry from "@sentry/nextjs";
 
+// 12/2026 — CHỈ BÁO LỖI, không Replay / không tracing trên trình duyệt.
+// Đo trên production (điện thoại tầm trung, CPU chậm 4×): Sentry chiếm ~2,5 s xử lý mỗi lần mở trang — gói Sentry
+// 450 KB (~1,9 s trong ngăn xếp) + Replay/rrweb 124 KB (~0,65 s: chụp TOÀN BỘ trang rồi theo dõi mọi thay đổi DOM).
+// `replaysOnErrorSampleRate: 1` bắt Replay chạy NỀN ở MỌI lượt xem để chờ lỗi → app giật / trễ khi cuộn, mở chat,
+// ảnh hiện chậm. Tracing (browserTracing) bọc fetch / chuyển trang / long task ở mọi lượt. Lỗi JS vẫn gửi đủ về Sentry
+// (kèm ngữ cảnh, breadcrumbs); muốn xem lại phiên nào thì bật Replay tạm thời rồi tắt.
 Sentry.init({
   dsn: "https://ae19c5b7cf64789cb818f180b8e280b1@o4512136448376832.ingest.us.sentry.io/4512136510963712",
-
-  // Add optional integrations for additional features
-  // Replay KHÔNG ghi khung chat (nội dung tin nhắn riêng tư + rrweb tuần tự hoá mọi thay đổi DOM của luồng tin:
-  // ~180 ms mỗi lần mở chat ở CPU chậm 4x, kể cả ở chế độ đệm chờ lỗi). Vùng bị chặn hiện là ô trống trong bản ghi.
-  integrations: [Sentry.replayIntegration({ block: [".m-scroll", ".m-list-scroll", "[data-chat-input]"] })],
-
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  // 100% trace mọi request làm cạn quota Sentry + tốn overhead khi đông user.
-  tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
-
-  // Define how likely Replay events are sampled.
-  // This sets the sample rate to be 10%. You may want this to be 100% while
-  // in development and sample at a lower rate in production
-  replaysSessionSampleRate: 0.1,
-
-  // Define how likely Replay events are sampled when an error occurs.
-  replaysOnErrorSampleRate: 1.0,
-
+  // Không khai tracesSampleRate → không thêm browserTracingIntegration (không bọc mọi request / chuyển trang)
   dataCollection: {
     // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
     // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection

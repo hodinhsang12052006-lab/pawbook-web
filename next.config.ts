@@ -48,9 +48,25 @@ const mediaCaching = [
     options: { cacheName: "pn-gifs", expiration: { maxEntries: 150, maxAgeSeconds: 604800 }, cacheableResponse: { statuses: [200] } },
   },
 ];
+// ẢNH (12/2026): không qua bộ đệm của service worker nữa — để bộ đệm HTTP của trình duyệt lo (Cloudinary: URL có phiên
+// bản + "immutable, max-age=30 ngày"; ảnh /public: Cloudflare 4 giờ + ETag). Trước đây mặc định next-pwa là
+// StaleWhileRevalidate với kho 64 ảnh: (1) luôn hiện bản CŨ trong kho trước rồi mới tải bản mới → đổi ảnh tiệm / ảnh trang
+// chủ mà người dùng vẫn thấy ảnh cũ; (2) trang Mẫu nail ~50 ảnh → kho 64 mục bị xoá / ghi lại liên tục (mỗi ảnh 1 lần
+// ghi Cache Storage) → ảnh hiện trễ, máy yếu giật; (3) ảnh Cloudinary (không CORS → phản hồi "opaque") rơi vào kho
+// cross-origin, mỗi mục bị Chrome tính ~7 MB quota. NetworkOnly vẫn dùng bộ đệm HTTP bình thường của trình duyệt.
+const imageNetworkOnly = [
+  { urlPattern: /^https:\/\/res\.cloudinary\.com\//, handler: "NetworkOnly", options: {} },
+];
+const IMAGE_CACHES = new Set(["static-image-assets", "next-image"]);
 const runtimeCaching = [
   ...mediaCaching,
+  ...imageNetworkOnly,
   ...(defaultRuntimeCaching as Array<{ options?: Record<string, unknown>; handler?: string }>).map((entry) => {
+    if (IMAGE_CACHES.has(String(entry?.options?.cacheName))) {
+      const { expiration, ...keptOptions } = (entry.options ?? {}) as Record<string, unknown>;
+      void expiration;
+      return { ...entry, handler: "NetworkOnly", options: keptOptions };
+    }
     if (entry?.options?.cacheName !== "apis") return entry;
     // NetworkOnly (không bao giờ ghi phản hồi vào đĩa) không dùng chung được
     // với networkTimeoutSeconds (Workbox báo lỗi build) — bỏ key đó, giữ
@@ -289,6 +305,11 @@ export default withSentryConfig(withPWA(nextConfig), {
     treeshake: {
       // Automatically tree-shake Sentry logger statements to reduce bundle size
       removeDebugLogging: true,
+      // 12/2026: trình duyệt CHỈ báo lỗi (instrumentation-client.ts) — bỏ code tracing + Replay khỏi gói JS
+      removeTracing: true,
+      excludeReplayIframe: true,
+      excludeReplayShadowDOM: true,
+      excludeReplayCompressionWorker: true,
     },
   },
 });

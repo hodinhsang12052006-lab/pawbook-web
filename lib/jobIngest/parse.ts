@@ -61,6 +61,14 @@ const CITY_STATE: [string, string, "US" | "AU"][] = [
   // "richmond" Úc nằm SAU Richmond VA → chỉ thắng khi SĐT là số Úc (findPlace bỏ thành phố khác thị trường).
   ["blacktown", "NSW", "AU"], ["penrith", "NSW", "AU"], ["mt druitt", "NSW", "AU"], ["mount druitt", "NSW", "AU"], ["campsie", "NSW", "AU"],
   ["marrickville", "NSW", "AU"], ["box hill", "VIC", "AU"], ["dandenong", "VIC", "AU"], ["richmond", "VIC", "AU"], ["sunnybank", "QLD", "AU"],
+  // 12/2026: bài Úc bị bỏ "không xác định được bang" — "đưa đón vùng St Alban", "đưa đón từ Caramatta" (gõ sai Cabramatta),
+  // "Shop nail ở Carlton". Thêm khu đông thợ Việt + cách viết hay gặp (chỉ khớp khi thị trường là Úc — findPlace lọc).
+  ["st alban", "VIC", "AU"], ["caramatta", "NSW", "AU"], ["cabra", "NSW", "AU"], ["canley vale", "NSW", "AU"], ["canley heights", "NSW", "AU"],
+  ["bonnyrigg", "NSW", "AU"], ["lakemba", "NSW", "AU"], ["hurstville", "NSW", "AU"], ["auburn", "NSW", "AU"], ["granville", "NSW", "AU"],
+  ["merrylands", "NSW", "AU"], ["canterbury", "NSW", "AU"], ["carlton", "VIC", "AU"], ["werribee", "VIC", "AU"], ["deer park", "VIC", "AU"],
+  ["noble park", "VIC", "AU"], ["keysborough", "VIC", "AU"], ["clayton", "VIC", "AU"], ["preston", "VIC", "AU"], ["reservoir", "VIC", "AU"],
+  ["doncaster", "VIC", "AU"], ["glen waverley", "VIC", "AU"], ["darra", "QLD", "AU"], ["oxley", "QLD", "AU"], ["mount gravatt", "QLD", "AU"],
+  ["woodridge", "QLD", "AU"], ["ipswich", "QLD", "AU"], ["woodville", "SA", "AU"],
 ];
 
 // ZIP Mỹ (3 số đầu) → bang. Gọn theo khoảng.
@@ -314,6 +322,9 @@ export function cityFromText(text: string): string | null {
   return c.length >= 3 && c.length <= 30 ? titleCase(c.replace(/\s+(bang|state)$/i, "")) : null;
 }
 
+// Cách viết hay gặp → tên khu chuẩn hiện trên tin ("St Alban" → "St Albans", "Caramatta" / "Cabra" → "Cabramatta")
+const CITY_CANON: Record<string, string> = { "st alban": "St Albans", "st albans": "St Albans", caramatta: "Cabramatta", cabra: "Cabramatta", "mt druitt": "Mount Druitt" };
+
 /** Bang + thành phố khi không có địa chỉ đầy đủ. */
 export function findPlace(text: string, phoneMarket: "US" | "AU" | null = null): { state: string | null; city: string | null; market: "US" | "AU" | null } {
   const s = ` ${strip(text)} `;
@@ -324,7 +335,7 @@ export function findPlace(text: string, phoneMarket: "US" | "AU" | null = null):
     const m = new RegExp(`\\s${city}(?=[\\s,.])(?!\\s+(?:nails?|spa|salon|beauty|lounge)\\b)`).exec(s);
     if (m && (!best || m.index < best.i)) best = { i: m.index, city, st, mk };
   }
-  if (best) return { city: titleCase(best.city), state: best.st, market: best.mk };
+  if (best) return { city: CITY_CANON[best.city] ?? titleCase(best.city), state: best.st, market: best.mk };
   if (okMk("AU")) for (const [name, code] of Object.entries(AU_STATE_NAMES)) if (s.includes(` ${name} `)) return { city: null, state: code, market: "AU" };
   if (okMk("AU")) { const au = text.match(phoneMarket === "AU" ? /\b(NSW|VIC|QLD|TAS|ACT|WA|SA|NT)\b/ : /\b(NSW|VIC|QLD|TAS|ACT)\b/); if (au) return { city: null, state: au[1], market: "AU" }; }
   if (okMk("US")) for (const [name, code] of Object.entries(US_STATE_NAMES).sort((a, b) => b[0].length - a[0].length)) if (new RegExp(`\\b${name}\\b`).test(s)) return { city: null, state: code, market: "US" };

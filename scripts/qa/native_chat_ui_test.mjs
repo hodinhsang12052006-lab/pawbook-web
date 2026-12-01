@@ -392,6 +392,19 @@ try {
     await sleep(2500); // initNativePush làm mới token (cùng token) xong rồi mới bấm Đăng xuất
     const signOutBtn = p.getByRole("button", { name: /Sign out/ });
     const hasBtn = await visible(signOutBtn, 20000);
+    // Đăng xuất tải lại toàn trang (lib/appSignOut.ts) → nhật ký lệnh gọi app giả trong window mất; chép sang sessionStorage
+    await p.evaluate(() => {
+      const calls = window.__pn.calls;
+      const push = calls.push.bind(calls);
+      calls.push = (...xs) => {
+        try {
+          const kept = JSON.parse(sessionStorage.getItem("__qa_native_calls") || "[]");
+          for (const c of xs) kept.push({ plugin: c.plugin, method: c.method });
+          sessionStorage.setItem("__qa_native_calls", JSON.stringify(kept));
+        } catch {}
+        return push(...xs);
+      };
+    });
     if (hasBtn) {
       await signOutBtn.first().scrollIntoViewIfNeeded();
       await signOutBtn.first().click();
@@ -400,7 +413,7 @@ try {
     await sleep(500);
     const row = (await db.execute({ sql: `SELECT COUNT(*) n FROM "PushSubscription" WHERE endpoint = ?`, args: ["fcm:" + tok] })).rows[0].n;
     const ls = await p.evaluate(() => ({ token: localStorage.getItem("pn_native_push_token"), relogin: localStorage.getItem("pn_native_push_relogin") }));
-    const cleared = (await nativeCalls(p, "clearAll")).length;
+    const cleared = (await p.evaluate(() => JSON.parse(sessionStorage.getItem("__qa_native_calls") || "[]").filter((c) => c.plugin === "PawNailNative" && c.method === "clearAll").length)) || (await nativeCalls(p, "clearAll")).length;
     const session = await p.evaluate(() => fetch("/api/auth/session").then((r) => r.json()).catch(() => null));
     // Đăng nhập lại (cookie phiên mới) → lần mở app sau tự đăng ký lại token cho tài khoản (không phải bật lại).
     await ctx.addCookies(techCookies);

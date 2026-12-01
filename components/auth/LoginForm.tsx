@@ -26,8 +26,10 @@ export default function LoginForm() {
     if (!code) return;
     setError(
       code === "OAuthEmail"
-        ? tr("Tài khoản Google/Facebook/Apple này không có email đã xác minh (VD: Facebook lập bằng số điện thoại) — hãy dùng cách khác hoặc đăng ký bằng email.", "That Google/Facebook/Apple account has no verified email (e.g. a phone-only Facebook) — try another way or sign up with email.")
-        : tr("Đăng nhập bằng Google/Facebook/Apple chưa thành công. Thử lại hoặc dùng email.", "Google/Facebook/Apple sign-in didn't complete. Try again or use email.")
+        ? tr("Tài khoản Google/Apple này chưa xác minh email — hãy dùng Facebook, số điện thoại hoặc đăng ký bằng email.", "That Google/Apple account has no verified email — use Facebook, your phone number or sign up with email.")
+        : code === "AccessDenied" || code === "OAuthCallback"
+          ? tr("Bạn đã huỷ hoặc chưa cho phép PawNail ở bước Google/Facebook. Bấm lại và chọn “Tiếp tục” / “Cho phép”.", "Sign-in was cancelled or PawNail wasn't allowed. Tap again and choose “Continue” / “Allow”.")
+          : tr("Đăng nhập bằng Google/Facebook/Apple chưa thành công. Thử lại hoặc dùng email. Nếu đang mở trong Zalo / Messenger, hãy mở bằng Chrome hoặc Safari.", "Google/Facebook/Apple sign-in didn't complete. Try again or use email. If you're inside Zalo / Messenger, open the page in Chrome or Safari.")
     );
   }, []);
 

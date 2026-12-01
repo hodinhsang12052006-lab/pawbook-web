@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { getProviders, signIn } from "next-auth/react";
 import { Capacitor } from "@capacitor/core";
-import { KeyRound, Loader2 } from "lucide-react";
+import { Copy, ExternalLink, KeyRound, Loader2 } from "lucide-react";
+import { chromeIntentUrl, isAndroidUa, isInAppBrowser } from "@/lib/inAppBrowser";
 import { tr } from "@/lib/i18n/tr";
 import PhoneLogin from "@/components/auth/PhoneLogin";
 import { useTr } from "@/lib/i18n/useTr";
@@ -67,6 +68,9 @@ export default function SocialLogin({ divider = true, heading, lead }: { divider
   const native = useSyncExternalStore(noopSubscribe, () => Capacitor.isNativePlatform(), () => false);
   const providers = shown(ids, native);
   const [busy, setBusy] = useState<string | null>(null);
+  // Google chặn đăng nhập trong trình duyệt của Zalo / Messenger / Facebook… → hướng dẫn mở bằng Chrome / Safari
+  const [inAppGoogle, setInAppGoogle] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     // Vẫn hỏi máy chủ: sửa lại nếu server chạy với env khác lúc build (VD `next start` local với env QA).
@@ -82,8 +86,18 @@ export default function SocialLogin({ divider = true, heading, lead }: { divider
   const hasPhone = providers.includes("phone-otp");
   const social = providers.filter((id) => id !== "phone-otp");
   const go = (id: string) => {
+    if (id === "google" && isInAppBrowser()) {
+      setInAppGoogle(true);
+      return;
+    }
     setBusy(id);
     signIn(id, { callbackUrl: "/auth/complete" });
+  };
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {}
   };
 
   return (
@@ -101,6 +115,26 @@ export default function SocialLogin({ divider = true, heading, lead }: { divider
           </button>
         );
       })}
+      {inAppGoogle && (
+        <div role="alert" data-inapp-google="" className="rounded-2xl bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-50 ring-1 ring-amber-300/25">
+          <p className="font-semibold">{tr("Google không cho đăng nhập trong trình duyệt của Zalo / Messenger / Facebook.", "Google blocks sign-in inside Zalo / Messenger / Facebook browsers.")}</p>
+          <p className="mt-1 text-amber-100/80">
+            {isAndroidUa()
+              ? tr("Mở trang này bằng Chrome rồi bấm lại “Tiếp tục với Google”. Hoặc dùng Facebook / email bên dưới.", "Open this page in Chrome, then tap “Continue with Google” again. Or use Facebook / email below.")
+              : tr("Bấm ⋯ (góc trên) → “Mở bằng Safari”, rồi bấm lại “Tiếp tục với Google”. Hoặc dùng Facebook / email bên dưới.", "Tap ⋯ (top corner) → “Open in Safari”, then tap “Continue with Google” again. Or use Facebook / email below.")}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {isAndroidUa() && (
+              <a href={chromeIntentUrl(window.location.href)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-900">
+                <ExternalLink className="h-4 w-4" aria-hidden />{tr("Mở bằng Chrome", "Open in Chrome")}
+              </a>
+            )}
+            <button type="button" onClick={copyLink} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15">
+              <Copy className="h-4 w-4" aria-hidden />{copied ? tr("Đã sao chép link", "Link copied") : tr("Sao chép link", "Copy link")}
+            </button>
+          </div>
+        </div>
+      )}
       {hasPhone && <PhoneLogin />}
       {divider && <div className="pn-or" style={{ paddingTop: 6 }}>{tr("hoặc dùng email", "or use email")}</div>}
     </div>

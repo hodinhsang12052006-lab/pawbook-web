@@ -63,7 +63,8 @@ export async function POST(req: Request) {
     if (name.length > 80) {
       return NextResponse.json({ error: "Tên quá dài (tối đa 80 ký tự).", errorEn: "Names can be up to 80 characters." }, { status: 400 });
     }
-    if (!EMAIL_RE.test(email) || email.length > 254) {
+    // Đuôi .invalid dành riêng cho tài khoản Facebook không có email (lib/oauthUsers.ts) — không cho đăng ký trước để chiếm
+    if (!EMAIL_RE.test(email) || email.length > 254 || /\.invalid$/i.test(email)) {
       return NextResponse.json({ error: "Địa chỉ email không hợp lệ.", errorEn: "Enter a valid email address." }, { status: 400 });
     }
     if (password.length < 8 || password.length > 128) {

@@ -387,7 +387,8 @@ export default function ProfilePage() {
                 {isOwner ? <Store className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
                 {isOwner ? tr("Chủ tiệm", "Salon owner") : tr("Thợ nail", "Nail tech")}
               </span>
-              <span className="truncate">{profile?.email}</span>
+              {/* Địa chỉ nội bộ (*.invalid: đăng nhập SĐT / Facebook không có email) — không hiện cho người dùng */}
+              {profile?.email && !/\.invalid$/i.test(profile.email) && <span className="truncate">{profile.email}</span>}
             </div>
           </div>
         </section>

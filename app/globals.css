@@ -634,12 +634,12 @@ html:not([data-ui-classic]) :is(header.sticky.top-0, .pn-sticky-tabs)::before {
   background:
     radial-gradient(110% 26rem at 12% -8rem, rgb(219 39 119 / 0.12), transparent 70%),
     radial-gradient(80% 22rem at 92% -6rem, rgb(230 199 154 / 0.09), transparent 72%),
-    rgb(36 27 41 / 0.93);
+    rgb(36 27 41 / 0.985); /* .93 cũ: chữ trắng của bài cuộn bên dưới vẫn lộ mờ qua thanh trên / tab dính (điện thoại) */
   /* neo theo màn hình: tab dính (top 65px) tiếp đúng phần quầng sáng của thanh trên → 1 khối liền */
   background-attachment: fixed;
 }
 /* thanh trên + tab dính = 1 khối: vạch 1px giữa 2 lớp tô cùng màu kính (trước: trong suốt → chữ bài cuộn lộ qua khe 1px) */
-html:not([data-ui-classic]) body:has(.pn-sticky-tabs) header.sticky.top-0 { border-bottom-color: rgb(36 27 41 / 0.93); }
+html:not([data-ui-classic]) body:has(.pn-sticky-tabs) header.sticky.top-0 { border-bottom-color: rgb(36 27 41 / 0.985); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html:not([data-ui-classic]) :is(.pn-glass, header.sticky.top-0)::before { background: var(--color-pn-canvas); }
 }

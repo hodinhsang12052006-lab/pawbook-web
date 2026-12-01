@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { isRateLimited, recordAttempt, clearAttempts } from "@/lib/rateLimit";
 import { oauthProviders, appleEnabled } from "@/lib/authProviders";
-import { findOrCreateOAuthUser, needsOnboarding } from "@/lib/oauthUsers";
+import { facebookNoEmailAddress, findOrCreateOAuthUser, needsOnboarding } from "@/lib/oauthUsers";
 import { smsEnabled } from "@/lib/sms";
 import { authorizePhone } from "@/lib/phoneLogin";
 
@@ -126,7 +126,12 @@ export const authOptions: NextAuthOptions & { trustHost?: boolean } = {
     async signIn({ user, account, profile }) {
       if (!account || account.provider === "credentials" || account.provider === "phone-otp") return true;
       // Google/Apple: chỉ nhận email ĐÃ XÁC MINH (chống chiếm tài khoản cùng email).
-      const email = user.email || (profile as { email?: string } | undefined)?.email;
+      let email = user.email || (profile as { email?: string } | undefined)?.email;
+      // Facebook lập bằng SĐT: không có email → khoá theo id Facebook (lib/oauthUsers.ts facebookNoEmailAddress)
+      if (!email && account.provider === "facebook") {
+        email = facebookNoEmailAddress(account.providerAccountId) ?? undefined;
+        if (email) user.email = email;
+      }
       const verified = (profile as { email_verified?: boolean | string } | undefined)?.email_verified;
       if (!email || verified === false || verified === "false") return "/auth/login?error=OAuthEmail";
       try {
@@ -146,7 +151,8 @@ export const authOptions: NextAuthOptions & { trustHost?: boolean } = {
         if ((user as { onb?: boolean }).onb) token.onb = true;
       } else if (user && account) {
         // Google/Apple: id/role lấy từ User THẬT trong DB (không phải id của Google).
-        const db = await prisma.user.findUnique({ where: { email: String(user.email).toLowerCase() }, select: { id: true, role: true, password: true, state: true } });
+        const key = user.email || (account.provider === "facebook" ? facebookNoEmailAddress(account.providerAccountId) : null);
+        const db = key ? await prisma.user.findUnique({ where: { email: String(key).toLowerCase() }, select: { id: true, role: true, password: true, state: true } }) : null;
         if (db) {
           token.id = db.id;
           token.role = db.role;

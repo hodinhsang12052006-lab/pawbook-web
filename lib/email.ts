@@ -24,6 +24,8 @@ function apiBase() {
 }
 
 export async function sendEmail(to: string, subject: string, html: string, text: string, headers?: Record<string, string>): Promise<void> {
+  // Tài khoản Facebook không có email (địa chỉ giả *.invalid, lib/oauthUsers.ts) — không có hộp thư để gửi
+  if (/\.invalid$/i.test(to.trim())) return;
   if (!emailEnabled()) throw new Error("Chưa cấu hình gửi email (RESEND_API_KEY / EMAIL_FROM).");
   const res = await fetch(`${apiBase()}/emails`, {
     method: "POST",

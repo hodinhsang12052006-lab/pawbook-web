@@ -19,17 +19,21 @@ export default function HeroLanding({ onExploreJobs, className = "" }: { onExplo
     <section data-hero className={`pn-hero ${fraunces.variable} ${className}`} aria-labelledby="hero-title">
       <div className="pn-hero-in">
         <div className="pn-hero-copy">
-          <h1 id="hero-title" data-hero-title className="pn-display pn-hero-h1">
-            {tr("Nền tảng cho", "The platform for")}
-            <br />
-            <span className="pn-foil">{tr("ngành nail", "the nail industry")}</span>
-          </h1>
-          <p className="pn-hero-lede">
-            {tr(
-              "Thử mẫu và đặt lịch. Tìm nơi làm phù hợp. Tuyển thợ cho tiệm. PawNail kết nối khách, thợ nail và chủ tiệm trên khắp nước Mỹ và Úc.",
-              "Try on a look and book it. Find your next chair. Hire your next tech. PawNail brings nail clients, technicians and salons together across the US and Australia.",
-            )}
-          </p>
+          {/* Khung tiêu đề: H1 + câu dẫn trong 1 tấm "plate" viền foil mảnh (không blur, không animation — LCP an toàn) */}
+          <div className="pn-hero-plate" data-hero-plate>
+            <h1 id="hero-title" data-hero-title className="pn-display pn-hero-h1">
+              {tr("Nền tảng cho", "The platform for")}
+              <br />
+              <span className="pn-foil">{tr("ngành nail", "the nail industry")}</span>
+            </h1>
+            <span aria-hidden className="pn-hero-rule" />
+            <p className="pn-hero-lede">
+              {tr(
+                "Khách thử mẫu rồi đặt lịch ngay, thợ tìm được chỗ làm hợp ý, chủ tiệm tuyển thợ nhanh hơn — tất cả trên một nền tảng, khắp nước Mỹ và Úc.",
+                "Clients try on a look and book it, techs find the right chair, salons hire faster — one platform across the US and Australia.",
+              )}
+            </p>
+          </div>
           <div className="pn-hero-ctas">
             <IntentLink href="/tryon" className="pn-btn pn-cta" data-hero-cta="client">
               {tr("Thử mẫu trên tay", "Try on nail looks")}

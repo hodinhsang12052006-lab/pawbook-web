@@ -68,7 +68,8 @@ export async function disablePush(): Promise<PushState> {
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
-      await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      // keepalive: trang chuyển đi ngay sau khi đăng xuất — yêu cầu vẫn tới máy chủ
+    await fetch("/api/push/subscribe", { method: "DELETE", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
       await sub.unsubscribe();
     }
   } catch {}
@@ -95,7 +96,8 @@ export async function releasePushOnSignOut(): Promise<void> {
     try {
       localStorage.setItem(WEB_RELOGIN_KEY, "1");
     } catch {}
-    await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    // keepalive: trang chuyển đi ngay sau khi đăng xuất — yêu cầu vẫn tới máy chủ
+    await fetch("/api/push/subscribe", { method: "DELETE", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
   } catch {}
 }
 

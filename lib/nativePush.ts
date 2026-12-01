@@ -199,7 +199,7 @@ export async function releaseNativePush(): Promise<void> {
     localStorage.removeItem(TOKEN_KEY);
   } catch {}
   const jobs: Promise<unknown>[] = [];
-  if (token) jobs.push(fetch("/api/push/native", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => {}));
+  if (token) jobs.push(fetch("/api/push/native", { method: "DELETE", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => {}));
   if (isAndroidApp()) jobs.push(PawNailNative.clearAll().catch(() => {}));
   // Bản app cũ (chưa có clearAll) / iPhone: ít nhất gỡ thông báo đang nằm trong khay.
   jobs.push(plugin().then(({ P }) => P.removeAllDeliveredNotifications()).catch(() => {}));

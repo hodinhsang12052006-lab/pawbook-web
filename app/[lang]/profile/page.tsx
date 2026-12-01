@@ -657,7 +657,7 @@ export default function ProfilePage() {
         <FormSection icon={ShieldAlert} title={tr("Tài khoản", "Account")}>
           <button
             type="button"
-            onClick={async () => { await appSignOut({ redirect: false }); router.push(localeHref("/auth/login")); }}
+            onClick={() => appSignOut({ callbackUrl: localeHref("/auth/login") })}
             className="flex w-full items-center gap-3 rounded-xl bg-slate-950/50 px-3.5 py-3 text-left text-sm font-semibold text-slate-200 ring-1 ring-white/10 transition-colors hover:ring-white/20"
           >
             <LogOut className="h-4 w-4 text-slate-400" />{tr(" Đăng xuất", " Sign out")}

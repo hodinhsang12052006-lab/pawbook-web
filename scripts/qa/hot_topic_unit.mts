@@ -24,6 +24,15 @@ const keys: string[] = [r1.key!];
 for (let d = 1; d <= 5; d++) { const r = await publishHotTopicPost(new Date(now.getTime() + d * 86400e3)); if (r.key) keys.push(r.key); }
 ok("H4", "6 ngày liền → 6 chủ đề khác nhau (không lặp trong 10 ngày)", keys.length === 6 && new Set(keys).size === 6, keys.join(","));
 ok("H5", "Kho có đủ chủ đề, mỗi chủ đề 2–4 lựa chọn", TOPIC_BANK.length >= 10 && TOPIC_BANK.every((t) => t.options.length >= 2 && t.options.length <= 4));
+// Chủ đề chỉ đúng ở Mỹ (1099/W-2) → bài gắn market US + bài Úc tương ứng (ABN/Super) gắn AU cùng ngày
+await prisma.appSetting.deleteMany({ where: { key: { in: ["hot_topic_scores", "hot_topic_last"] } } });
+const tday = new Date(now.getTime() + 20 * 86400e3);
+await recordTopicSignals([{ topic: "thuế 1099 hay W-2", likes: 900, comments: 400 }], tday.getTime());
+const rt = await publishHotTopicPost(tday);
+const taxPosts = await prisma.post.findMany({ where: { authorId: admin.id, createdAt: tday }, select: { market: true, content: true } });
+const us = taxPosts.find((x) => /1099/.test(x.content)), au = taxPosts.find((x) => /ABN/.test(x.content));
+ok("H6", "Chủ đề thuế Mỹ: bài 1099 chỉ cho Mỹ + bài ABN/Super cho Úc cùng ngày (bảng tin Úc không hiện '1099 hay W-2')", rt.key === "1099+au-tax" && us?.market === "US" && au?.market === "AU" && !/1099|W-2/.test(au?.content || ""), JSON.stringify({ rt, n: taxPosts.length, m: taxPosts.map((x) => x.market) }));
+ok("H7", "Chủ đề riêng Úc không tự đăng một mình (chỉ đăng kèm)", !keys.some((k) => k.startsWith("au-")), keys.join(","));
 const posts = await prisma.post.findMany({ where: { authorId: admin.id }, select: { id: true } });
 await prisma.post.deleteMany({ where: { id: { in: posts.map((p) => p.id) } } });
 await prisma.user.delete({ where: { id: admin.id } });

@@ -7,7 +7,9 @@ import prisma from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { savePostEn } from "@/lib/postEn";
 
-export interface HotTopic { key: string; match: RegExp; text: string; question: string; options: string[] }
+// market: chủ đề CHỈ đúng ở 1 nước (thuế 1099/W-2, license theo bang = Mỹ) → bài gắn market, không hiện cho nước kia.
+// twin: bài tương ứng cho Úc đăng CÙNG NGÀY (ABN / Super, chứng chỉ nail) — 12/2026: bảng tin Úc từng hiện "1099 hay W-2".
+export interface HotTopic { key: string; match: RegExp; text: string; question: string; options: string[]; market?: "US" | "AU"; twin?: string }
 
 export const TOPIC_BANK: HotTopic[] = [
   { key: "turn", match: /turn|chia khách|xoay vòng|lượt khách/i, question: "Tiệm bạn chia turn kiểu nào?", options: ["Xoay vòng theo thứ tự", "Tính theo tiền dịch vụ", "Chủ tiệm tự chia", "Khách chọn thợ"],
@@ -16,7 +18,7 @@ export const TOPIC_BANK: HotTopic[] = [
     text: "💬 Tip khách quẹt thẻ — tiệm bạn trả thợ ra sao?\n\nCó tiệm trả đủ bằng tiền mặt cuối ngày, có tiệm trừ phí thẻ, có tiệm gộp vào check. Không có cách nào là “chuẩn” cho mọi tiệm, nhưng rõ ràng ngay từ đầu thì đỡ mất lòng nhau.\n\nBình chọn + chia sẻ cách tiệm bạn làm để mọi người tham khảo nha 👇\n\n📝 Mẹo: ghi tip mỗi ngày ở mục “Thu nhập & tip” trong app để cuối tuần đối chiếu cho dễ." },
   { key: "pay-model", match: /bao lương|ăn chia|6\/4|7\/3|commission|lương tuần/i, question: "Bạn thích làm kiểu nào hơn?", options: ["Bao lương", "Ăn chia 6/4", "Ăn chia 7/3", "Tuỳ tiệm, tuỳ mùa"],
     text: "💬 Bao lương hay ăn chia — bạn chọn bên nào?\n\nBao lương thì chắc tay mùa vắng, ăn chia thì mùa đông khách được nhiều hơn. Mỗi người một hoàn cảnh: mới vào nghề, có gia đình, hay đang muốn tích tiền mở tiệm…\n\nBạn đang làm kiểu nào và vì sao? Bình chọn rồi kể nghe thử nhé 👇" },
-  { key: "1099", match: /1099|w-?2|irs|thuế|tax/i, question: "Năm nay bạn nhận giấy tờ thuế kiểu nào?", options: ["1099", "W-2", "Không nhận gì", "Chưa biết"],
+  { key: "1099", market: "US", twin: "au-tax", match: /1099|w-?2|irs|thuế|tax/i, question: "Năm nay bạn nhận giấy tờ thuế kiểu nào?", options: ["1099", "W-2", "Không nhận gì", "Chưa biết"],
     text: "💬 Mùa thuế sắp tới — bạn đang được trả theo 1099 hay W-2?\n\nNhiều bạn thợ vẫn chưa rõ khác nhau ở đâu: 1099 thì tự lo thuế (có thể phải đóng theo quý), W-2 thì tiệm khấu trừ sẵn. Không nhận giấy tờ gì không có nghĩa là không phải khai.\n\nBình chọn cho mọi người biết tình hình nhé, có câu hỏi thì để lại bình luận 👇\n\nℹ️ Thông tin chung, không thay cho tư vấn thuế — trường hợp cụ thể hãy hỏi CPA." },
   { key: "no-pay", match: /quỵt|bỏ về|không trả|no.?show|huỷ hẹn|hủy hẹn|bùng/i, question: "Khách huỷ hẹn sát giờ / bỏ về không trả — tiệm bạn làm gì?", options: ["Lấy cọc trước", "Giữ thẻ khi đặt lịch", "Bỏ qua cho lành", "Không nhận lại khách đó"],
     text: "💬 Khách đặt lịch rồi không tới, hoặc làm xong chê rồi bỏ về không trả… ai làm nghề lâu chắc cũng gặp ít nhất một lần.\n\nTiệm bạn có cách nào phòng không? Lấy cọc, giữ thẻ, hay đành chịu cho lành?\n\nBình chọn và chia sẻ kinh nghiệm để mọi người cùng học hỏi nhé 👇" },
@@ -30,10 +32,15 @@ export const TOPIC_BANK: HotTopic[] = [
     text: "💬 Bụi bột, mùi acetone mỗi ngày — bạn bảo vệ mình thế nào?\n\nNghề mình hít bụi và hoá chất nhiều hơn mình nghĩ. Khẩu trang, máy hút tại bàn, mở thông gió… mỗi thứ một chút đều đáng.\n\nBình chọn + gợi ý món đồ bạn thấy đáng tiền nhé 👇" },
   { key: "review", match: /review|1 sao|một sao|google|yelp|chê/i, question: "Gặp review 1 sao vô lý, bạn làm gì?", options: ["Trả lời lịch sự", "Nhắn riêng khách", "Kệ, không trả lời", "Nhờ khách quen review lại"],
     text: "💬 Review 1 sao vô lý trên Google/Yelp — xử lý sao cho khéo?\n\nTrả lời công khai thì sợ căng, im lặng thì người đọc tưởng tiệm sai. Bạn hay làm thế nào?\n\nBình chọn và chia sẻ câu trả lời mẫu bạn hay dùng nhé 👇" },
-  { key: "license", match: /license|bằng nail|thi bằng|giấy phép|học nail/i, question: "Bạn thi license nail ở bang nào?", options: ["Texas", "California", "Florida", "Bang khác"],
+  { key: "license", market: "US", twin: "au-cert", match: /license|bằng nail|thi bằng|giấy phép|học nail/i, question: "Bạn thi license nail ở bang nào?", options: ["Texas", "California", "Florida", "Bang khác"],
     text: "💬 Hành trình thi license nail của bạn thế nào?\n\nMỗi bang một luật: số giờ học, thi lý thuyết, thi thực hành… Người mới vào nghề thường bỡ ngỡ nhất ở bước này.\n\nBình chọn bang của bạn + để lại 1 lời khuyên cho người mới nhé 👇" },
   { key: "hiring", match: /tuyển thợ|thiếu thợ|kiếm thợ|tìm thợ|cần thợ/i, question: "Chủ tiệm: tuyển thợ bây giờ khó cỡ nào?", options: ["Rất khó", "Hơi khó", "Bình thường", "Dễ"],
     text: "💬 Chủ tiệm ơi, tuyển thợ dạo này khó cỡ nào?\n\nCó tiệm đăng tin cả tuần không ai gọi, có tiệm thợ tới thử 1 ngày rồi đi. Thợ thì nói muốn biết rõ lương, chỗ ở, cách chia turn trước khi tới.\n\nBình chọn + chia sẻ: tiệm bạn ghi gì trong tin tuyển thì thợ gọi nhiều nhất? 👇\n\n👉 Đăng tin tuyển trên PawNail: bitpawos.com/jobs/create" },
+  // ---- Chỉ đăng kèm (twin) cho thị trường Úc ----
+  { key: "au-tax", market: "AU", match: /abn|super(annuation)?|payg|ato\b/i, question: "Bạn đang làm nail ở Úc theo kiểu nào?", options: ["ABN (tự lo thuế)", "Lương + Super", "Chưa rõ giấy tờ", "Chưa biết"],
+    text: "💬 Làm nail ở Úc — bạn đang làm theo ABN hay nhận lương có Super?\n\nNhiều bạn thợ vẫn chưa rõ: làm theo ABN (contractor) thì tự lo thuế và Super, cuối năm tự khai với ATO; làm nhân viên thì tiệm khấu trừ thuế (PAYG) và đóng Super cho bạn. Năm tài chính ở Úc kết thúc ngày 30/6.\n\nBình chọn cho mọi người biết tình hình nhé, có câu hỏi thì để lại bình luận 👇\n\nℹ️ Thông tin chung, không thay cho tư vấn thuế — trường hợp cụ thể hãy hỏi tax agent." },
+  { key: "au-cert", market: "AU", match: /certificate|chứng chỉ|học nghề|tafe/i, question: "Bạn học nghề nail ở Úc theo cách nào?", options: ["Certificate II / III", "Khoá ngắn ở trường nail", "Học trong tiệm", "Học ở Việt Nam"],
+    text: "💬 Vào nghề nail ở Úc — bạn học ở đâu?\n\nỞ Úc không thi license theo bang như ở Mỹ, nhưng nhiều tiệm thích thợ có chứng chỉ (Certificate II / III in Nail Technology hoặc khoá ngắn), và mỗi bang / council có quy định vệ sinh riêng. Người mới thường bỡ ngỡ nhất ở bước này.\n\nBình chọn + để lại 1 lời khuyên cho người mới nhé 👇" },
 ];
 
 // Bản tiếng Anh của từng chủ đề (cùng thứ tự lựa chọn — phiếu lưu theo chỉ số). Lưu kèm bài qua lib/postEn.ts.
@@ -60,6 +67,10 @@ export const TOPIC_BANK_EN: Record<string, { text: string; question: string; opt
     text: "💬 An unfair 1-star review on Google or Yelp — how do you handle it well?\n\nReplying publicly can feel risky; staying quiet can make readers assume the salon was wrong. What do you usually do?\n\nVote and share a reply you like to use." },
   license: { question: "Which state did you get your nail license in?", options: ["Texas", "California", "Florida", "Another state"],
     text: "💬 What was getting your nail license like?\n\nEvery state has its own rules: training hours, a written exam, a practical exam… It's often the most confusing step for people new to the trade.\n\nVote for your state and leave one piece of advice for newcomers." },
+  "au-tax": { question: "How are you working as a nail tech in Australia?", options: ["On an ABN (own tax)", "Wages + Super", "Not sure about the paperwork", "Don't know"],
+    text: "💬 Working in nails in Australia — are you on an ABN or on wages with Super?\n\nA lot of techs aren't sure: on an ABN (contractor) you handle your own tax and Super and lodge with the ATO yourself; as an employee the salon withholds tax (PAYG) and pays Super for you. The Australian financial year ends on 30 June.\n\nVote so everyone can see how it looks, and leave a comment if you have questions.\n\nℹ️ General information, not tax advice — ask a tax agent about your situation." },
+  "au-cert": { question: "How did you learn nails in Australia?", options: ["Certificate II / III", "A short nail course", "Trained in a salon", "Learned in Vietnam"],
+    text: "💬 Getting into nails in Australia — where did you train?\n\nThere's no state nail license exam like in the US, but many salons prefer a certificate (Certificate II / III in Nail Technology or a short course), and every state / council has its own hygiene rules. It's often the most confusing step for newcomers.\n\nVote and leave one piece of advice for people starting out." },
   hiring: { question: "Salon owners: how hard is hiring right now?", options: ["Very hard", "Somewhat hard", "About normal", "Easy"],
     text: "💬 Salon owners, how hard is it to hire techs these days?\n\nSome salons post a job for a week with no calls; others have techs try a day and leave. Techs say they want to know the pay, housing and turn system up front.\n\nVote and share: what do you put in your job post that gets the most calls?\n\nPost a job on PawNail: bitpawos.com/jobs/create" },
 };
@@ -97,16 +108,23 @@ export async function publishHotTopicPost(now = new Date()): Promise<{ posted: b
   if (await prisma.post.count({ where: { authorId: officialId, createdAt: { gte: dayStart }, poll: { isNot: null } } })) return { posted: false, reason: "hôm nay đã có" };
   const scores = await readJson<Scores>(SCORE_KEY, {});
   const last = await readJson<Record<string, number>>(LAST_KEY, {});
-  const fresh = TOPIC_BANK.filter((t) => !last[t.key] || now.getTime() - last[t.key] > 10 * DAY);
-  const pool = fresh.length ? fresh : TOPIC_BANK;
+  const main = TOPIC_BANK.filter((t) => t.market !== "AU"); // chủ đề riêng Úc chỉ đăng kèm (twin)
+  const fresh = main.filter((t) => !last[t.key] || now.getTime() - last[t.key] > 10 * DAY);
+  const pool = fresh.length ? fresh : main;
   const live = (t: HotTopic) => (scores[t.key] && now.getTime() - scores[t.key].at < 3 * DAY ? scores[t.key].score : 0);
   const day = Math.floor(now.getTime() / DAY);
   const pick = [...pool].sort((a, b) => live(b) - live(a) || ((TOPIC_BANK.indexOf(a) - day) % 12 + 12) % 12 - (((TOPIC_BANK.indexOf(b) - day) % 12 + 12) % 12))[0];
-  const id = "c" + crypto.randomBytes(12).toString("hex");
-  await prisma.post.create({ data: { id, authorId: officialId, content: pick.text, postType: "GENERAL", mediaUrls: "[]", market: null, createdAt: now } });
-  await prisma.postPoll.create({ data: { postId: id, question: pick.question, options: JSON.stringify(pick.options) } });
-  const en = TOPIC_BANK_EN[pick.key];
-  if (en) await savePostEn(id, { content: en.text, question: en.question, options: en.options });
-  await setSetting(LAST_KEY, JSON.stringify({ ...last, [pick.key]: now.getTime() }));
-  return { posted: true, key: pick.key };
+  const post = async (t: HotTopic) => {
+    const id = "c" + crypto.randomBytes(12).toString("hex");
+    await prisma.post.create({ data: { id, authorId: officialId, content: t.text, postType: "GENERAL", mediaUrls: "[]", market: t.market ?? null, createdAt: now } });
+    await prisma.postPoll.create({ data: { postId: id, question: t.question, options: JSON.stringify(t.options) } });
+    const en = TOPIC_BANK_EN[t.key];
+    if (en) await savePostEn(id, { content: en.text, question: en.question, options: en.options });
+  };
+  await post(pick);
+  // Chủ đề chỉ đúng ở Mỹ → đăng kèm bài tương ứng cho Úc cùng ngày (bảng tin Úc không bị trống / sai nước)
+  const twin = pick.twin ? TOPIC_BANK.find((t) => t.key === pick.twin) : undefined;
+  if (twin) await post(twin);
+  await setSetting(LAST_KEY, JSON.stringify({ ...last, [pick.key]: now.getTime(), ...(twin ? { [twin.key]: now.getTime() } : {}) }));
+  return { posted: true, key: twin ? `${pick.key}+${twin.key}` : pick.key };
 }

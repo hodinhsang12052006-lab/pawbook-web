@@ -12,16 +12,19 @@ export async function GET(req: NextRequest) {
     const state = searchParams.get("state");
     const city = searchParams.get("city");
 
-    // Lọc "có ảnh portfolio" NGAY trong query — trước đây lấy 100 hồ sơ mới
-    // nhất rồi mới lọc ở JS: chỉ cần >100 thợ mới đăng ký chưa up ảnh là cả
-    // lưới thợ trống trơn dù vẫn còn nhiều thợ có ảnh phía sau.
-    const where: any = { NOT: [{ portfolioImages: "[]" }, { portfolioImages: "" }], user: realOnly() }; // không hiện thợ mẫu
+    // Thợ THẬT (không thợ mẫu). Có ảnh tác phẩm lên trước; chưa có ảnh nhưng đã ghi tay nghề / số năm kinh nghiệm vẫn hiện
+    // (thẻ có nền riêng + tay nghề, components/technicians/TechnicianGrid NoMediaCover) — 12/2026: chỉ lấy thợ CÓ ẢNH làm
+    // tab Thợ trống trơn trên production (chưa thợ thật nào up ảnh) dù đã có thợ thật đăng ký.
+    const real = { user: realOnly() };
+    const withPhotos: any = { ...real, NOT: [{ portfolioImages: "[]" }, { portfolioImages: "" }] };
+    const noPhotos: any = { ...real, OR: [{ portfolioImages: "[]" }, { portfolioImages: "" }], AND: [{ OR: [{ NOT: { specialties: "" } }, { yearsOfExperience: { gt: 0 } }] }] };
+    const where: any = {};
     if (market === "US" || market === "AU") where.market = market as Market;
     if (state) where.state = state;
     if (city) where.city = { contains: city };
 
-    const profiles = await prisma.technicianProfile.findMany({
-      where,
+    const query = (w: any, take: number) => prisma.technicianProfile.findMany({
+      where: { ...w, ...where },
       // KHÔNG select `phone` ở đây — đây là endpoint danh sách công khai,
       // không cần đăng nhập. Số điện thoại thợ chỉ được lộ ra sau khi chủ
       // tiệm hoàn tất "Mở khóa liên hệ" (xem app/api/unlock/route.ts); trả
@@ -31,8 +34,10 @@ export async function GET(req: NextRequest) {
         user: { select: { id: true, name: true, avatarUrl: true } },
       },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
-      take: 100,
+      take,
     });
+    const first = await query(withPhotos, 100);
+    const profiles = first.length < 100 ? [...first, ...(await query(noPhotos, 100 - first.length))] : first;
 
     const safeProfiles = profiles
       .map((p) => ({
@@ -48,8 +53,8 @@ export async function GET(req: NextRequest) {
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
       }))
-      // Chỉ hiển thị thợ đã có ít nhất 1 ảnh portfolio
-      .filter((p) => p.portfolioImages.length > 0);
+      // Có ảnh, HOẶC có tay nghề / kinh nghiệm để chủ tiệm biết thợ làm được gì
+      .filter((p) => p.portfolioImages.length > 0 || p.specialties.length > 0 || (p.yearsOfExperience ?? 0) > 0);
 
     // Công khai, không cá nhân hoá → CDN giữ 30 giây (xem app/api/jobs).
     return NextResponse.json(safeProfiles, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });

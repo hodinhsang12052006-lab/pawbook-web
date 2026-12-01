@@ -19,7 +19,9 @@ const SNOOZE_MS = 14 * 86_400_000;
 const QUIET = [/^\/auth/, /^\/messages/, /^\/admin/, /^\/jobs\/create/, /^\/calls?/, /^\/tryon/]; // đang làm việc (Thử mẫu: banner che nút Tải / Bộ khác)
 
 interface BIPEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
-type Mode = "android" | "ios" | "inapp";
+// "beta": Android + Chrome nhưng trình duyệt KHÔNG mời cài web (hay gặp) → mời thử app Android thật trên Google Play.
+// 12/2026: Google cần ≥ 12 người thử khép kín liên tục 14 ngày mới cho phát hành công khai — mới có 3 người.
+type Mode = "android" | "ios" | "inapp" | "beta";
 
 interface InstallState { days?: string[]; snoozeUntil?: number; installed?: boolean }
 function readState(): InstallState {
@@ -54,11 +56,13 @@ export default function InstallPrompt() {
     const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
     const inApp = /FBAN|FBAV|Instagram|Zalo|Line\/|TikTok/i.test(ua);
     // Đặt chế độ sau 1 nhịp (không setState đồng bộ trong effect)
-    const initial: Mode | null = inApp ? "inapp" : ios && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua) ? "ios" : null;
+    const android = /Android/i.test(ua);
+    const initial: Mode | null = inApp ? "inapp" : ios && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua) ? "ios" : android ? "beta" : null;
     const t0 = initial ? setTimeout(() => setMode((m) => m ?? initial), 0) : undefined;
 
     // Sự kiện cài được script đầu trang (app/layout.tsx) bắt sẵn vào window.__pnBIP — kể cả khi bắn trước lúc React chạy.
     const w = window as unknown as { __pnBIP?: BIPEvent };
+    // trình duyệt mời cài web được → thẻ "Cài ứng dụng" (vẫn kèm link thử app Google Play)
     const onBIP = () => { if (w.__pnBIP) { setEvt(w.__pnBIP); setMode("android"); } };
     const t1 = setTimeout(onBIP, 0);
     const onInstalled = () => { writeState({ ...readState(), installed: true }); setOpen(false); };
@@ -112,9 +116,11 @@ export default function InstallPrompt() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-96.webp?v=b" alt="" className="h-12 w-12 shrink-0 rounded-xl ring-1 ring-white/10" />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-white">{tr("Cài PawNail lên điện thoại", "Install PawNail on your phone")}</p>
+            <p className="text-sm font-bold text-white">{mode === "beta" ? tr("Dùng thử app PawNail trên Google Play", "Try the PawNail app on Google Play") : tr("Cài PawNail lên điện thoại", "Install PawNail on your phone")}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-              {mode === "inapp"
+              {mode === "beta"
+                ? tr("App Android đang thử nghiệm — nhận tin nhắn, cuộc gọi và việc mới nhanh hơn. Tham gia miễn phí trong 1 phút.", "The Android app is in testing — faster messages, calls and new jobs. Free to join in a minute.")
+                : mode === "inapp"
                 ? tr("Bạn đang mở trong trình duyệt của ứng dụng (Facebook, Zalo…). Bấm ⋯ → \"Mở bằng trình duyệt\" để cài PawNail.", "You're in an in-app browser. Tap ⋯ → \"Open in browser\" to install PawNail.")
                 : tr("Mở PawNail chỉ một chạm từ màn hình chính và nhận thông báo.", "Open PawNail in one tap from your home screen and get notifications.")}
             </p>
@@ -126,6 +132,14 @@ export default function InstallPrompt() {
             <button type="button" onClick={install} className="flex min-h-[44px] flex-[2] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-600 to-fuchsia-600 text-sm font-bold text-white">
               <Download className="h-4 w-4" />{tr(" Cài ứng dụng", " Install app")}
             </button>
+          </div>
+        )}
+        {mode === "beta" && (
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={close} className="min-h-[44px] flex-1 rounded-xl bg-white/5 text-sm font-semibold text-slate-300 ring-1 ring-white/10">{tr("Để sau", "Not now")}</button>
+            <a href={localeHref("/android-beta")} onClick={() => writeState({ ...readState(), snoozeUntil: Date.now() + SNOOZE_MS })} data-beta-cta="" className="flex min-h-[44px] flex-[2] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-600 to-fuchsia-600 text-sm font-bold text-white">
+              <Download className="h-4 w-4" />{tr(" Tham gia thử app", " Join the beta")}
+            </a>
           </div>
         )}
         {/* App Android thật đang thử nghiệm khép kín trên Google Play (cần người thử thật) → mời từ chính thẻ cài app */}

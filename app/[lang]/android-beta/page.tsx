@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { langFrom, pageMetadata } from "@/lib/i18n/server";
 import Navbar from "@/components/layout/Navbar";
+import InAppOpenInChrome from "@/components/beta/InAppOpenInChrome";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   return pageMetadata(await langFrom(params), "/android-beta", {
@@ -57,6 +58,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       <Navbar />
       <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-10 pb-24 text-sm leading-relaxed text-slate-300 md:pb-10">
         <h1 className="text-2xl font-black text-white">{c.h1}</h1>
+        <InAppOpenInChrome />
         <p>{c.lead}</p>
         <ol className="space-y-4">
           {c.steps.map((s) => (
